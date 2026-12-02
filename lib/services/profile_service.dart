@@ -67,8 +67,29 @@ class ProfileService {
         _asMap(data['item'], 'tribe update response item'),
       );
     } on DioException catch (error) {
+      if (_isTribeAlreadySelected(error)) {
+        final profile = await getMyProfile();
+        if (profile.tribeCode == null) {
+          throw const FormatException(
+            'The tribe is already selected but the profile returned no tribeCode.',
+          );
+        }
+        return profile;
+      }
       throw _apiError('Failed to update tribe', error);
     }
+  }
+
+  bool _isTribeAlreadySelected(DioException error) {
+    final body = error.response?.data;
+    final message = body is Map ? body['message'] : null;
+    if (message is! String) return false;
+    final text = message.toLowerCase();
+    return text.contains('\u5df2\u7d93\u9078\u5b9a') ||
+        text.contains('\u5df2\u9078\u5b9a') ||
+        text.contains('\u5df2\u7ecf\u9009\u5b9a') ||
+        text.contains('\u5df2\u9009\u5b9a') ||
+        text.contains('already selected');
   }
 
   Future<List<TribeInfo>> getTribes() async {
@@ -128,6 +149,11 @@ class ProfileInfo {
   });
 
   factory ProfileInfo.fromJson(Map<String, dynamic> json) {
+    if (!json.containsKey('tribeCode')) {
+      throw const FormatException(
+        'Profile response is missing data.item.tribeCode.',
+      );
+    }
     final handle = json['handle'];
     final avatarUrl = json['avatarUrl'];
     final tribeCode = json['tribeCode'];

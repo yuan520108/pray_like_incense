@@ -24,14 +24,14 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
-	<key>LSRequiresIPhoneOS</key>
-	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Microphone access is used to dictate prayer posts and comments.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Speech recognition converts spoken prayers into text.</string>
+	<string>Speech recognition converts spoken prayer posts and comments into text.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Photo library access is used to select your avatar or witness image.</string>
+	<string>Photo library access is used to select an avatar or witness image.</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

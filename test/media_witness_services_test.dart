@@ -162,5 +162,38 @@ void main() {
       'cursor': 'next-page',
     });
     expect(page.items.single.originalPost?.title, 'Prayer');
+
+    final requests = <RequestOptions>[];
+    final filteredService = WitnessService(
+      _recordingDio(
+        (request) => {
+          'status': 'success',
+          'data': {
+            'items': [
+              _witnessJson(
+                originalPost: {
+                  ...originalPost,
+                  'userId': request.data['cursor'] == 'matching-page'
+                      ? 'owner-1'
+                      : 'other-owner',
+                },
+              ),
+            ],
+            'nextCursor': request.data['cursor'] == 'matching-page'
+                ? null
+                : 'matching-page',
+          },
+        },
+        requests.add,
+      ),
+    );
+    final filtered = await filteredService.getFeed(
+      originalPostUserId: 'owner-1',
+    );
+    expect(requests.length, 2);
+    expect(requests.last.data['cursor'], 'matching-page');
+    expect(requests.first.data.containsKey('userId'), isFalse);
+    expect(filtered.items.single.originalPost!.userId, 'owner-1');
+    expect(filtered.nextCursor, isNull);
   });
 }

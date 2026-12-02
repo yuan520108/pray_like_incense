@@ -32,6 +32,7 @@ class WitnessService {
   }
 
   Future<WitnessFeedPage> getFeed({
+    String? originalPostUserId,
     String? category,
     String? cursor,
     int pageSize = 25,
@@ -49,9 +50,27 @@ class WitnessService {
         'v1/posts/witnesses/query',
         data: request,
       );
-      return WitnessFeedPage.fromJson(
+      final page = WitnessFeedPage.fromJson(
         _asMap(response.data, 'witness feed response'),
       );
+      if (originalPostUserId == null) return page;
+      final items = page.items
+          .where((item) => item.originalPost?.userId == originalPostUserId)
+          .toList();
+      if (items.isEmpty &&
+          page.nextCursor != null &&
+          page.nextCursor!.isNotEmpty) {
+        if (page.nextCursor == cursor) {
+          throw const FormatException('Witness cursor did not advance.');
+        }
+        return await getFeed(
+          originalPostUserId: originalPostUserId,
+          category: category,
+          cursor: page.nextCursor,
+          pageSize: pageSize,
+        );
+      }
+      return WitnessFeedPage(items: items, nextCursor: page.nextCursor);
     } on DioException catch (error) {
       throw _apiError('Failed to load witnesses', error);
     }

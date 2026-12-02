@@ -118,8 +118,9 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _isUploadingAvatar = false);
     }
@@ -150,28 +151,6 @@ class _ProfilePageState extends State<ProfilePage> {
             );
           }
           if (snapshot.hasError) {
-            final user = widget.user;
-            final id = (user['id'] ?? user['userId'] ?? '').toString();
-            if (id.isNotEmpty) {
-              return _buildProfile(
-                ProfileInfo(
-                  userId: id,
-                  displayName:
-                      (user['displayName'] ??
-                              user['name'] ??
-                              user['username'] ??
-                              'Not set')
-                          .toString(),
-                  handle: user['handle']?.toString(),
-                  avatarUrl:
-                      user['avatarUrl']?.toString() ??
-                      user['avatar_url']?.toString(),
-                  tribeCode: int.tryParse(
-                    (user['tribeCode'] ?? user['tribe'] ?? '').toString(),
-                  ),
-                ),
-              );
-            }
             return _ErrorState(error: snapshot.error!, onRetry: _retry);
           }
 

@@ -161,6 +161,30 @@ class _TribePageState extends State<TribePage> {
           'The server did not return the saved tribe code.',
         );
       }
+      if (savedTribeCode != tribeCode) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Tribe already selected'),
+            content: const Text(
+              'Your saved tribe cannot be changed. The home page will display your existing tribe.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+      }
+      setState(() {
+        _isSubmitting = false;
+        _screen = _TribeScreen.detail;
+      });
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       Navigator.of(context).pop(savedTribeCode);
     } catch (error) {
       if (!mounted) return;

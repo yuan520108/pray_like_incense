@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 abstract interface class PostsRepository {
   Future<PostFeedPage> getFeed({
+    String scope = 'all',
     String? category,
     String? cursor,
     int pageSize = 25,
@@ -44,12 +45,13 @@ class PostsService implements PostsRepository {
 
   @override
   Future<PostFeedPage> getFeed({
+    String scope = 'all',
     String? category,
     String? cursor,
     int pageSize = 25,
   }) async {
     final request = <String, dynamic>{
-      'scope': 'all',
+      'scope': scope,
       'mode': 'latest',
       'pageSize': pageSize,
     };
