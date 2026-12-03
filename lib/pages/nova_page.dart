@@ -513,9 +513,12 @@ class _NovaPageState extends State<NovaPage> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
+        mainAxisAlignment: user
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (user) const Spacer(),
+          if (user) const SizedBox(width: 40),
           if (!user)
             Padding(
               padding: const EdgeInsets.only(right: 8, top: 4),
@@ -638,7 +641,7 @@ class _NovaPageState extends State<NovaPage> {
                     ),
             ),
           ),
-          if (!user) const Spacer(),
+          if (!user) const SizedBox(width: 40),
         ],
       ),
     );

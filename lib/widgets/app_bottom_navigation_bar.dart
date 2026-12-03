@@ -47,6 +47,7 @@ class AppBottomNavigationBar extends StatelessWidget {
                     : (isAdd ? 50.0 : 42.0);
                 return Expanded(
                   child: GestureDetector(
+                    key: ValueKey('bottom-navigation-$index'),
                     onTap: () => onSelected(index),
                     behavior: HitTestBehavior.opaque,
                     child: Center(

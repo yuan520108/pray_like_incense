@@ -105,7 +105,12 @@ class _ProfilePageState extends State<ProfilePage> {
     if (_isUploadingAvatar) return;
     setState(() => _isUploadingAvatar = true);
     try {
-      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        imageQuality: 85,
+      );
       if (file == null || !mounted) return;
       final avatarUrl = await widget.profileService.uploadAvatar(file);
       if (!mounted) return;
@@ -118,9 +123,11 @@ class _ProfilePageState extends State<ProfilePage> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isUploadingAvatar = false);
     }
@@ -222,11 +229,11 @@ class _ProfilePageState extends State<ProfilePage> {
                           right: 0,
                           child: CircleAvatar(
                             radius: 18,
-                            backgroundColor: appGold,
+                            backgroundColor: Color(0xFF4CAF50),
                             child: Icon(
                               Icons.photo_library_outlined,
                               size: 20,
-                              color: Color(0xFF26314D),
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -264,17 +271,23 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         const SizedBox(height: 28),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.all(25),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _InfoRow(label: 'Email', value: _orUnavailable(email)),
+              const Divider(height: 28, color: Colors.white10),
               _InfoRow(label: 'Nickname', value: profile.displayName),
+              const Divider(height: 28, color: Colors.white10),
               _InfoRow(label: 'User ID', value: profile.userId),
-              if (tribe != null) _InfoRow(label: 'Tribe', value: tribe),
+              if (tribe != null) ...[
+                const Divider(height: 28, color: Colors.white10),
+                _InfoRow(label: 'Tribe', value: tribe),
+              ],
             ],
           ),
         ),
@@ -292,7 +305,7 @@ class _ProfilePageState extends State<ProfilePage> {
         Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
           decoration: BoxDecoration(
-            color: appCream,
+            color: Colors.white.withValues(alpha: 0.03),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(
@@ -301,14 +314,18 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Text(
                   'Privacy Policy',
                   style: TextStyle(
-                    color: Color(0xFF26314D),
+                    color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              TextButton(
+              OutlinedButton(
                 onPressed: _showPrivacyPolicy,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  side: const BorderSide(color: Colors.white24),
+                ),
                 child: const Text('Read in detail'),
               ),
             ],
@@ -360,7 +377,7 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 15),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -368,7 +385,7 @@ class _InfoRow extends StatelessWidget {
             label,
             style: const TextStyle(
               color: Colors.white70,
-              fontSize: 13,
+              fontSize: 15,
               fontWeight: FontWeight.w600,
             ),
           ),

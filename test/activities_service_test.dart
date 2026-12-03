@@ -94,8 +94,25 @@ void main() {
         'eventDate': '2026-12-25',
         'eventClock': '19:30',
         'coverMediaId': 'cover-1',
-        'mediaIds': ['image-1'],
+        'mediaIds': ['cover-1', 'image-1'],
       });
+      await ActivitiesService(dio).create(
+        title: 'Prayer meeting',
+        location: 'Church',
+        eventDate: '2026-12-25',
+        eventClock: '19:30',
+        coverMediaId: 'cover-1',
+      );
+      expect(sent!.data['mediaIds'], ['cover-1']);
+      await ActivitiesService(dio).create(
+        title: 'Prayer meeting',
+        location: 'Church',
+        eventDate: '2026-12-25',
+        eventClock: '19:30',
+        coverMediaId: 'cover-1',
+        mediaIds: ['cover-1', 'image-1'],
+      );
+      expect(sent!.data['mediaIds'], ['cover-1', 'image-1']);
     },
   );
 }

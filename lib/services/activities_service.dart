@@ -75,6 +75,10 @@ class ActivitiesService {
     String? coverMediaId,
     List<String> mediaIds = const [],
   }) async {
+    final allMediaIds = <String>{
+      if (coverMediaId != null) coverMediaId,
+      ...mediaIds,
+    }.toList();
     final body = await _request(
       '',
       data: {
@@ -85,7 +89,7 @@ class ActivitiesService {
         if (description != null && description.trim().isNotEmpty)
           'description': description.trim(),
         'coverMediaId': ?coverMediaId,
-        if (mediaIds.isNotEmpty) 'mediaIds': mediaIds,
+        if (allMediaIds.isNotEmpty) 'mediaIds': allMediaIds,
       },
     );
     return TribeActivity.fromJson(_map(_map(body['data'])['item']));

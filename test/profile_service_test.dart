@@ -264,34 +264,70 @@ void main() {
   });
 
   test(
-    'avatar upload saves through the authenticated multipart endpoint',
+    'avatar upload saves the uploaded media id through the JSON endpoint',
     () async {
       RequestOptions? request;
+      final requests = <RequestOptions>[];
       final service = ProfileService(
         _dioReturning(
-          (_) => {
-            'profile': {'avatar_url': '/uploads/avatar.png'},
+          (options) => options.path == 'v1/media/images'
+              ? {
+                  'data': {
+                    'item': {
+                      'mediaId': 'avatar-1',
+                      'url': '/uploads/avatar.png',
+                      'thumbnailUrl': null,
+                      'byteSize': 3,
+                      'width': 1,
+                      'height': 1,
+                    },
+                  },
+                }
+              : {
+                  'data': {
+                    'item': {'avatarUrl': '/uploads/avatar.png'},
+                  },
+                },
+          (options) {
+            requests.add(options);
+            request = options;
           },
-          (options) => request = options,
         ),
       );
       final url = await service.uploadAvatar(
         XFile.fromData(Uint8List.fromList([1, 2, 3])),
       );
-      expect(request!.path, 'auth/profile/avatar');
-      expect(request!.method, 'POST');
-      expect(request!.contentType, 'multipart/form-data');
-      final form = request!.data as FormData;
-      expect(form.files.single.key, 'file');
-      expect(form.files.single.value.length, 3);
-      expect(form.fields.single.key, 'avatar_url');
-      expect(form.fields.single.value, '');
+      expect(requests.length, 2);
+      expect(requests.first.path, 'v1/media/images');
+      expect(requests.first.data['purpose'], 'avatar');
+      expect(request!.path, 'v1/profiles/me/avatar');
+      expect(request!.method, 'PUT');
+      expect(request!.contentType, 'application/json');
+      expect(request!.data, {'mediaId': 'avatar-1'});
       expect(url, '/uploads/avatar.png');
     },
   );
 
   test('avatar upload rejects a missing saved URL', () async {
-    final service = ProfileService(_dioReturning((_) => {}, null));
+    final service = ProfileService(
+      _dioReturning(
+        (request) => request.path == 'v1/media/images'
+            ? {
+                'data': {
+                  'item': {
+                    'mediaId': 'avatar-1',
+                    'url': '/uploads/avatar.png',
+                    'thumbnailUrl': null,
+                    'byteSize': 1,
+                    'width': 1,
+                    'height': 1,
+                  },
+                },
+              }
+            : {},
+        null,
+      ),
+    );
     await expectLater(
       service.uploadAvatar(XFile.fromData(Uint8List.fromList([1]))),
       throwsFormatException,

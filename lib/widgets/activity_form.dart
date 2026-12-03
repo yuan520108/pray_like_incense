@@ -31,6 +31,7 @@ class _ActivityFormState extends State<ActivityForm> {
   DateTime? _date;
   TimeOfDay? _time;
   String? _error;
+  String? _submissionStatus;
   bool _busy = false;
   bool _allowPop = false;
   bool _picking = false;
@@ -89,9 +90,18 @@ class _ActivityFormState extends State<ActivityForm> {
     try {
       final files = cover
           ? [
-              await _picker.pickImage(source: ImageSource.gallery),
+              await _picker.pickImage(
+                source: ImageSource.gallery,
+                maxWidth: 2048,
+                maxHeight: 2048,
+                imageQuality: 85,
+              ),
             ].whereType<XFile>().toList()
-          : await _picker.pickMultiImage();
+          : await _picker.pickMultiImage(
+              maxWidth: 2048,
+              maxHeight: 2048,
+              imageQuality: 85,
+            );
       if (!mounted || files.isEmpty) return;
       if ((!cover &&
               files.length + _images.length + (_cover == null ? 0 : 1) > 10) ||
@@ -167,6 +177,7 @@ class _ActivityFormState extends State<ActivityForm> {
     setState(() {
       _busy = true;
       _error = null;
+      _submissionStatus = 'Uploading images...';
     });
     try {
       final coverId = _cover == null ? null : await _upload(_cover!);
@@ -174,6 +185,8 @@ class _ActivityFormState extends State<ActivityForm> {
       for (final image in _images) {
         imageIds.add(await _upload(image));
       }
+      if (!mounted) return;
+      setState(() => _submissionStatus = 'Creating activity...');
       final date = _date!;
       final time = _time ?? const TimeOfDay(hour: 0, minute: 0);
       final result = await widget.service.create(
@@ -208,9 +221,20 @@ class _ActivityFormState extends State<ActivityForm> {
       }
       _finish(true);
     } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) {
+        final message = error.toString().replaceFirst('Exception: ', '');
+        setState(() => _error = message);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(message)));
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _submissionStatus = null;
+        });
+      }
     }
   }
 
@@ -366,7 +390,11 @@ class _ActivityFormState extends State<ActivityForm> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.publish),
-              label: Text(_busy ? 'Submitting...' : 'Create activity'),
+              label: Text(
+                _busy
+                    ? (_submissionStatus ?? 'Submitting...')
+                    : 'Create activity',
+              ),
             ),
             TextButton(
               onPressed: _busy ? null : _leave,

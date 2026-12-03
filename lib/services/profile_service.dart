@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'media_service.dart';
+
 class ProfileService {
   final Dio _dio;
 
@@ -12,22 +14,24 @@ class ProfileService {
       throw const FormatException('Avatar must be between 1 byte and 5 MB.');
     }
     try {
-      final response = await _dio.post(
-        'auth/profile/avatar',
-        data: FormData.fromMap({
-          'file': MultipartFile.fromBytes(
-            bytes,
-            filename: file.name.isEmpty ? 'avatar.jpg' : file.name,
-          ),
-          'avatar_url': '',
-        }),
-        options: Options(contentType: 'multipart/form-data'),
+      final image = await MediaService(
+        _dio,
+      ).uploadImage(file, purpose: 'avatar');
+      final response = await _dio.put(
+        'v1/profiles/me/avatar',
+        data: {'mediaId': image.mediaId},
+        options: Options(contentType: 'application/json'),
       );
       final body = response.data;
       final dynamic url = body is String
           ? body
           : body is Map
-          ? (body['profile'] is Map ? body['profile']['avatar_url'] : null) ??
+          ? (body['data'] is Map && body['data']['item'] is Map
+                    ? body['data']['item']['avatarUrl']
+                    : null) ??
+                (body['profile'] is Map
+                    ? body['profile']['avatar_url']
+                    : null) ??
                 body['avatar_url'] ??
                 (body['data'] is Map ? body['data']['avatar_url'] : null)
           : null;

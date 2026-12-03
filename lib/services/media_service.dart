@@ -34,6 +34,10 @@ class MediaService {
           'fileName': fileName,
           'purpose': purpose,
         },
+        options: Options(
+          sendTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 60),
+        ),
       );
       final body = _asMap(response.data, 'image upload response');
       final data = _asMap(body['data'], 'image upload response data');
@@ -41,6 +45,12 @@ class MediaService {
         _asMap(data['item'], 'image upload response item'),
       );
     } on DioException catch (error) {
+      if (error.type == DioExceptionType.sendTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        throw Exception(
+          'Image upload timed out. Try a smaller image or check your connection.',
+        );
+      }
       final body = error.response?.data;
       if (body is Map && body['message'] is String) {
         throw Exception('Image upload failed: ${body['message']}');

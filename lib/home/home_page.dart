@@ -816,12 +816,23 @@ class _HomePageState extends State<HomePage> {
     final avatarInitial = displayName.trim().isEmpty
         ? '?'
         : displayName.trim().characters.first.toUpperCase();
-    final avatarFallback = ColoredBox(
-      color: const Color(0xFFCCCCCC),
+    final avatarFallback = DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Color(0xFFCCCCCC),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
+        ),
+      ),
       child: Center(
         child: Text(
           avatarInitial,
-          style: TextStyle(color: Colors.white, fontSize: avatarSize * 0.4),
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: avatarSize * 0.4,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -836,7 +847,10 @@ class _HomePageState extends State<HomePage> {
 
     return Container(
       color: const Color(0xFF2D3656),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      padding: EdgeInsets.symmetric(
+        horizontal: isSmallPhone ? 12 : (isMobile ? 16 : 20),
+        vertical: isSmallPhone ? 10 : (isMobile ? 12 : 16),
+      ),
       child: Column(
         children: [
           Row(
@@ -913,14 +927,14 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(width: 8),
               _buildNotificationButton(),
-              const SizedBox(width: 6),
+              const SizedBox(width: 12),
               YCoinDisplay(
                 balance: _yCoinBalance ?? '--',
                 onTap: _openYCoinHistory,
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: (isSmallPhone ? 12 : 16) + 8),
           Row(
             children: [
               Expanded(
@@ -930,8 +944,8 @@ class _HomePageState extends State<HomePage> {
                   child: Row(
                     children: [
                       Container(
-                        width: 36,
-                        height: 36,
+                        width: isSmallPhone ? 34 : (isMobile ? 36 : 40),
+                        height: isSmallPhone ? 34 : (isMobile ? 36 : 40),
                         decoration: BoxDecoration(
                           color: tribeIconPath == null
                               ? const Color(0xFFD9D9D9)
@@ -982,9 +996,9 @@ class _HomePageState extends State<HomePage> {
               _buildHeaderAction(
                 tooltip: 'Sign out',
                 onTap: _onLogout,
-                width: 66,
+                width: isSmallPhone ? 60 : (isMobile ? 65 : 70),
                 child: const Text(
-                  'LOG OUT',
+                  'Logout',
                   maxLines: 1,
                   style: TextStyle(
                     color: Color(0xFF8B6F47),
@@ -1083,7 +1097,7 @@ class _HomePageState extends State<HomePage> {
     return Column(
       children: [
         SizedBox(
-          height: 106,
+          height: 110,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             child: Row(
