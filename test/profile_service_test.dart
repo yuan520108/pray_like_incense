@@ -1,9 +1,9 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:pray_like_incense/pages/tribe_page.dart';
@@ -70,25 +70,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final directory = await tester.runAsync(
-        () => Directory.systemTemp.createTemp('pray_profile_test_'),
-      );
-      const channel = MethodChannel('plugins.flutter.io/path_provider');
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        channel,
-        (_) async => directory!.path,
-      );
-      addTearDown(() async {
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          channel,
-          null,
-        );
-        await directory!.delete(recursive: true);
-      });
+      FlutterSecureStorage.setMockInitialValues({});
       final client = (await tester.runAsync(ApiClient.create))!;
-      await tester.runAsync(
-        () => client.cookieJar.loadForRequest(Uri.parse(ApiClient.baseUrl)),
-      );
       var profileRequests = 0;
       client.dio.interceptors.insert(
         0,

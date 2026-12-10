@@ -55,6 +55,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Prayer meeting 1'), findsOneWidget);
       expect(find.text('Join our prayer meeting'), findsOneWidget);
+      final panelRect = tester.getRect(find.byType(ActivitiesPanel));
+      final createRect = tester.getRect(find.byTooltip('Create activity'));
+      expect(createRect.right, closeTo(panelRect.right - 12, 0.01));
+      expect(createRect.bottom, closeTo(panelRect.bottom - 12, 0.01));
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.text('Prayer meeting 2'), findsOneWidget);

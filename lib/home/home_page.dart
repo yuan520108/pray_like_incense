@@ -771,13 +771,22 @@ class _HomePageState extends State<HomePage> {
     final itemCount = _feedTab == _FeedTab.posts
         ? visiblePosts.length
         : visibleWitnesses.length;
-    return Column(
-      children: [
-        _buildHomeHeader(),
-        const Divider(height: 1, color: Colors.white24),
-        _buildFeedFilters(),
-        if (_feedTab == _FeedTab.activities &&
-            _tribeNames.containsKey(_tribeCode))
+    final header = SliverToBoxAdapter(
+      child: Column(
+        children: [
+          _buildHomeHeader(),
+          const Divider(height: 1, color: Colors.white24),
+          _buildFeedFilters(),
+        ],
+      ),
+    );
+    if (_feedTab == _FeedTab.activities &&
+        _tribeNames.containsKey(_tribeCode)) {
+      return Column(
+        children: [
+          _buildHomeHeader(),
+          const Divider(height: 1, color: Colors.white24),
+          _buildFeedFilters(),
           Expanded(
             child: ActivitiesPanel(
               key: ValueKey(_tribeCode),
@@ -785,24 +794,26 @@ class _HomePageState extends State<HomePage> {
               service: _activitiesService,
               mediaService: widget.mediaService,
             ),
-          )
-        else
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refreshHome,
-              child: ListView.builder(
-                physics: const AlwaysScrollableScrollPhysics(),
-                itemCount: itemCount + 1,
-                itemBuilder: (context, index) {
-                  if (index == itemCount) return _buildFeedFooter(itemCount);
-                  return _feedTab == _FeedTab.posts
-                      ? _buildPostCard(visiblePosts[index])
-                      : _buildWitnessCard(visibleWitnesses[index]);
-                },
-              ),
-            ),
           ),
-      ],
+        ],
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _refreshHome,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          header,
+          SliverList(
+            delegate: SliverChildBuilderDelegate((context, index) {
+              if (index == itemCount) return _buildFeedFooter(itemCount);
+              return _feedTab == _FeedTab.posts
+                  ? _buildPostCard(visiblePosts[index])
+                  : _buildWitnessCard(visibleWitnesses[index]);
+            }, childCount: itemCount + 1),
+          ),
+        ],
+      ),
     );
   }
 
@@ -810,7 +821,7 @@ class _HomePageState extends State<HomePage> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isSmallPhone = screenWidth <= 480;
     final isMobile = screenWidth <= 768;
-    final avatarSize = isSmallPhone ? 44.0 : (isMobile ? 48.0 : 56.0);
+    final avatarSize = isSmallPhone ? 52.0 : (isMobile ? 56.0 : 64.0);
     final avatarBorderWidth = isMobile ? 2.0 : 3.0;
     final displayName = _displayName;
     final avatarInitial = displayName.trim().isEmpty
@@ -848,8 +859,8 @@ class _HomePageState extends State<HomePage> {
     return Container(
       color: const Color(0xFF2D3656),
       padding: EdgeInsets.symmetric(
-        horizontal: isSmallPhone ? 12 : (isMobile ? 16 : 20),
-        vertical: isSmallPhone ? 10 : (isMobile ? 12 : 16),
+        horizontal: isSmallPhone ? 20 : (isMobile ? 24 : 28),
+        vertical: 20,
       ),
       child: Column(
         children: [
@@ -889,12 +900,12 @@ class _HomePageState extends State<HomePage> {
                                 ),
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 6),
                       Flexible(
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             horizontal: isSmallPhone ? 12 : 16,
-                            vertical: 6,
+                            vertical: 11,
                           ),
                           decoration: BoxDecoration(
                             color: Colors.white,
@@ -914,8 +925,8 @@ class _HomePageState extends State<HomePage> {
                             style: TextStyle(
                               color: Colors.black,
                               fontSize: isSmallPhone
-                                  ? 13
-                                  : (isMobile ? 14 : 15),
+                                  ? 15
+                                  : (isMobile ? 16 : 17),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -934,7 +945,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
-          SizedBox(height: (isSmallPhone ? 12 : 16) + 8),
+          const SizedBox(height: 28),
           Row(
             children: [
               Expanded(
@@ -944,8 +955,8 @@ class _HomePageState extends State<HomePage> {
                   child: Row(
                     children: [
                       Container(
-                        width: isSmallPhone ? 34 : (isMobile ? 36 : 40),
-                        height: isSmallPhone ? 34 : (isMobile ? 36 : 40),
+                        width: isSmallPhone ? 40 : (isMobile ? 42 : 46),
+                        height: isSmallPhone ? 40 : (isMobile ? 42 : 46),
                         decoration: BoxDecoration(
                           color: tribeIconPath == null
                               ? const Color(0xFFD9D9D9)
@@ -969,9 +980,9 @@ class _HomePageState extends State<HomePage> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 13,
+                            fontSize: 15,
                             fontWeight: FontWeight.bold,
-                            letterSpacing: 1,
+                            letterSpacing: 0,
                             shadows: [
                               Shadow(color: Colors.black38, blurRadius: 4),
                             ],
@@ -987,8 +998,8 @@ class _HomePageState extends State<HomePage> {
                 onTap: () => _onNavigationSelected(3),
                 child: Image.asset(
                   'assets/icons/mdi_family.png',
-                  width: 28,
-                  height: 28,
+                  width: 32,
+                  height: 32,
                   fit: BoxFit.contain,
                 ),
               ),
@@ -996,13 +1007,12 @@ class _HomePageState extends State<HomePage> {
               _buildHeaderAction(
                 tooltip: 'Sign out',
                 onTap: _onLogout,
-                width: isSmallPhone ? 60 : (isMobile ? 65 : 70),
                 child: const Text(
                   'Logout',
                   maxLines: 1,
                   style: TextStyle(
                     color: Color(0xFF8B6F47),
-                    fontSize: 9,
+                    fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -1016,8 +1026,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildNotificationButton() {
     return SizedBox(
-      width: 40,
-      height: 40,
+      width: 46,
+      height: 46,
       child: Material(
         color: Colors.white.withValues(alpha: 0.15),
         shape: const CircleBorder(),
@@ -1031,7 +1041,7 @@ class _HomePageState extends State<HomePage> {
                 child: Icon(
                   Icons.notifications_none,
                   color: Colors.white,
-                  size: 23,
+                  size: 27,
                 ),
               ),
               if (_unreadCount > 0)
@@ -1072,13 +1082,13 @@ class _HomePageState extends State<HomePage> {
     required String tooltip,
     required VoidCallback onTap,
     required Widget child,
-    double width = 42,
+    double width = 48,
   }) {
     return Tooltip(
       message: tooltip,
       child: SizedBox(
         width: width,
-        height: 42,
+        height: 48,
         child: Material(
           color: appCream,
           shape: const StadiumBorder(),
@@ -1097,9 +1107,9 @@ class _HomePageState extends State<HomePage> {
     return Column(
       children: [
         SizedBox(
-          height: 110,
+          height: 132,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
             child: Row(
               children: [
                 if (isPrayerHub) ...[
@@ -1267,19 +1277,23 @@ class _HomePageState extends State<HomePage> {
                   ? const Icon(
                       Icons.lock_outline,
                       color: appIconBrown,
-                      size: 30,
+                      size: 24,
                     )
                   : Image.asset(
                       iconPath,
-                      width: 30,
-                      height: 30,
+                      width: 32,
+                      height: 32,
                       fit: BoxFit.contain,
                     ),
             ),
-            Icon(Icons.arrow_drop_up, color: labelColor, size: 14),
+            SizedBox(
+              height: 14,
+              child: Icon(Icons.arrow_drop_up, color: labelColor, size: 18),
+            ),
             Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4),
               width: double.infinity,
-              height: 30,
+              height: 28,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 3),
               decoration: BoxDecoration(
@@ -1324,11 +1338,13 @@ class _HomePageState extends State<HomePage> {
   Widget _feedTabButton({required String label, required _FeedTab tab}) {
     final selected = _feedTab == tab;
     return SizedBox(
-      height: 42,
+      height: 28,
       child: OutlinedButton(
         onPressed: () => _changeFeedTab(tab),
         style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          minimumSize: const Size(108, 28),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           backgroundColor: selected ? appGold : appCream,
           foregroundColor: Colors.black87,
           side: const BorderSide(color: appYellow, width: 2),

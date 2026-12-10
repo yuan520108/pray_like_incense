@@ -3,6 +3,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pray_like_incense/services/nova_service.dart';
 
 void main() {
+  test('message createdAt is optional and only parses real timestamps', () {
+    final json = <String, dynamic>{
+      'messageId': 'm',
+      'role': 'assistant',
+      'content': 'Hello',
+      'status': 'done',
+    };
+    expect(NovaMessage.fromJson(json).createdAt, isNull);
+    expect(
+      NovaMessage.fromJson({...json, 'createdAt': 'invalid'}).createdAt,
+      isNull,
+    );
+    expect(
+      NovaMessage.fromJson({
+        ...json,
+        'createdAt': '2026-12-10T10:30:00Z',
+      }).createdAt,
+      DateTime.utc(2026, 12, 10, 10, 30),
+    );
+  });
   late Dio dio;
   late NovaService service;
   late List<RequestOptions> requests;

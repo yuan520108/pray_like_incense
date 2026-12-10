@@ -212,17 +212,6 @@ class _ActivitiesPanelState extends State<ActivitiesPanel> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      Align(
-        alignment: Alignment.centerRight,
-        child: Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: IconButton(
-            tooltip: 'Create activity',
-            onPressed: _loading ? null : _create,
-            icon: const Icon(Icons.add_circle, color: appGold, size: 36),
-          ),
-        ),
-      ),
       Expanded(
         child: RefreshIndicator(
           onRefresh: () => _load(1, refresh: true),
@@ -298,6 +287,17 @@ class _ActivitiesPanelState extends State<ActivitiesPanel> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+      Align(
+        alignment: Alignment.centerRight,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 12, bottom: 12),
+          child: IconButton(
+            tooltip: 'Create activity',
+            onPressed: _loading ? null : _create,
+            icon: const Icon(Icons.add_circle, color: appGold, size: 36),
           ),
         ),
       ),

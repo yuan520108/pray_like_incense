@@ -197,12 +197,14 @@ class NovaMessage {
   final String content;
   final String status;
   final String? errorCode;
+  final DateTime? createdAt;
   const NovaMessage({
     required this.id,
     required this.role,
     required this.content,
     this.status = 'done',
     this.errorCode,
+    this.createdAt,
   });
   factory NovaMessage.fromJson(Map<String, dynamic> item) => NovaMessage(
     id: _string(item, 'messageId'),
@@ -210,6 +212,7 @@ class NovaMessage {
     content: item['content']?.toString() ?? '',
     status: _string(item, 'status'),
     errorCode: item['errorCode']?.toString(),
+    createdAt: DateTime.tryParse(item['createdAt']?.toString() ?? ''),
   );
   String get displayContent => status == 'failed'
       ? errorCode == 'CAPABILITY_DISABLED'

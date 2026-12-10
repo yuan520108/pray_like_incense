@@ -1,13 +1,23 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/app_theme.dart';
 import '../services/nova_service.dart';
 import '../widgets/app_bottom_navigation_bar.dart';
+
+const _chatBackground = Color(0xFF1A1A2E);
+const _navy = Color(0xFF16213E);
+const _sidebar = Color(0xFF0F1419);
+const _border = Color(0xFF2D3748);
+const _muted = Color(0xFF8B96A5);
+const _purple = Color(0xFF7C3AED);
+const _purpleLight = Color(0xFFA855F7);
+const _online = Color(0xFF10B981);
+const _amber = Color(0xFFF59E0B);
 
 class NovaPage extends StatefulWidget {
   final NovaService service;
@@ -40,6 +50,8 @@ class _NovaPageState extends State<NovaPage> {
   bool _sending = false;
   bool _updatingUsage = false;
   bool _leaving = false;
+  bool _drawerOpen = false;
+  DateTime _welcomeTime = DateTime.now();
 
   NovaMessage? get _pending {
     for (final message in _messages) {
@@ -62,6 +74,9 @@ class _NovaPageState extends State<NovaPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scaffoldKey.currentState?.openDrawer();
+    });
     _loadHistory();
     _loadUsage();
     _usageTimer = Timer.periodic(
@@ -137,7 +152,7 @@ class _NovaPageState extends State<NovaPage> {
   }
 
   void _closeDrawer() {
-    if (_scaffoldKey.currentState?.isDrawerOpen == true) Navigator.pop(context);
+    _scaffoldKey.currentState?.closeDrawer();
   }
 
   void _newChat() {
@@ -150,6 +165,7 @@ class _NovaPageState extends State<NovaPage> {
       _sessionId = null;
       _messages = [];
       _error = null;
+      _welcomeTime = DateTime.now();
       _input.clear();
     });
     _loadUsage();
@@ -354,13 +370,147 @@ class _NovaPageState extends State<NovaPage> {
   Future<void> _leave([int index = 0]) async {
     if (_leaving) return;
     _leaving = true;
-    final confirmed = await _confirm(
-      'Leave Nova?',
-      'Your conversation will remain in history.',
-      'Leave',
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .7),
+      builder: (dialogContext) => BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+        child: Dialog(
+          backgroundColor: _navy,
+          surfaceTintColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: 24,
+          ),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: _border),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    key: const ValueKey('nova-exit-header'),
+                    padding: const EdgeInsets.all(24),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [_purple, _purpleLight],
+                      ),
+                    ),
+                    child: const Text(
+                      'Confirm Exit',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(24, 24, 24, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Are you sure you want to leave Nova AI Assistant?',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            height: 1.6,
+                          ),
+                        ),
+                        SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Text('💾', style: TextStyle(fontSize: 20)),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Your conversation will be saved to history',
+                                style: TextStyle(
+                                  color: _muted,
+                                  fontSize: 14,
+                                  height: 1.6,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, false),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: _chatBackground,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              side: const BorderSide(color: _border),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: const Text('Cancel'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [_purple, _purpleLight],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: TextButton(
+                              key: const ValueKey('nova-confirm-exit'),
+                              onPressed: () =>
+                                  Navigator.pop(dialogContext, true),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: const Text(
+                                'Confirm Exit',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
     _leaving = false;
-    if (!mounted || !confirmed) return;
+    if (!mounted || confirmed != true) return;
     _generation++;
     _pollTimer?.cancel();
     setState(() => _leaving = true);
@@ -379,67 +529,258 @@ class _NovaPageState extends State<NovaPage> {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     child: Row(
       children: [
-        const Icon(Icons.info_outline, color: appGold, size: 18),
+        const Icon(Icons.info_outline, color: _amber, size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(color: appGold, fontSize: 13),
+            style: const TextStyle(color: _amber, fontSize: 13),
           ),
         ),
         IconButton(
           tooltip: 'Retry',
           onPressed: retry,
-          icon: const Icon(Icons.refresh, color: appGold),
+          icon: const Icon(Icons.refresh, color: _amber),
         ),
       ],
     ),
   );
 
-  Widget _history() => ColoredBox(
-    color: appDarkSurface,
+  Widget _portrait() => ClipOval(
+    child: Image.asset(
+      'assets/icons/Nova_com.png',
+      width: 32,
+      height: 32,
+      fit: BoxFit.cover,
+    ),
+  );
+
+  // Context actions leave the compact screenshot header uncluttered.
+  Future<void> _actions(Offset position, {bool history = false}) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final action = await showMenu<String>(
+      context: context,
+      color: _navy,
+      position: RelativeRect.fromRect(
+        position & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        if (history)
+          PopupMenuItem(
+            value: 'history',
+            enabled: !_loadingHistory,
+            child: const Text('Refresh history'),
+          )
+        else ...[
+          PopupMenuItem(
+            value: 'new',
+            enabled: !_busy,
+            child: const Text('New Chat'),
+          ),
+          PopupMenuItem(
+            value: 'refresh',
+            enabled: !_busy,
+            child: const Text('Refresh conversation'),
+          ),
+          if (_sessionId != null)
+            PopupMenuItem(
+              value: 'end',
+              enabled: !_busy && !_locked && _pending == null,
+              child: const Text('End conversation'),
+            ),
+        ],
+      ],
+    );
+    if (!mounted) return;
+    switch (action) {
+      case 'history':
+        _loadHistory();
+      case 'new':
+        _newChat();
+      case 'refresh':
+        _loadUsage();
+        if (_sessionId != null) _openSession(_sessionId!);
+      case 'end':
+        _end();
+    }
+  }
+
+  Widget _usageCard() => Container(
+    key: const ValueKey('nova-usage-card'),
+    margin: const EdgeInsets.all(12),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment(-1, -0.6),
+        end: Alignment(1, 0.6),
+        colors: [_purple, _purpleLight],
+      ),
+      borderRadius: BorderRadius.circular(12),
+      boxShadow: [
+        BoxShadow(
+          color: _purple.withValues(alpha: .3),
+          offset: const Offset(0, 4),
+          blurRadius: 12,
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text('Usage', style: TextStyle(fontSize: 14)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .25),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _usage == null
+                    ? 'Loading...'
+                    : '${_usage!.remaining} Remaining',
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: _usage == null
+                ? null
+                : _usage!.limit > 0
+                ? (_usage!.used / _usage!.limit).clamp(0.0, 1.0)
+                : 0,
+            color: const Color(0xFF4ADE80),
+            backgroundColor: Colors.white.withValues(alpha: .2),
+            minHeight: 8,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text.rich(
+          TextSpan(
+            children: _usage == null
+                ? const [TextSpan(text: 'Loading usage...')]
+                : [
+                    TextSpan(
+                      text: '${_usage!.used}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    TextSpan(text: ' / ${_usage!.limit} questions'),
+                  ],
+          ),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .1),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            _usage?.resetsAt == null
+                ? 'ℹ️ Timer starts after ${_usage?.windowHours ?? 24} hours of conversation'
+                : 'Resets at ${_date(_usage!.resetsAt!)}',
+            style: const TextStyle(fontSize: 12, height: 1.5),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _history(bool wide) => Material(
+    color: _sidebar,
     child: SafeArea(
       bottom: false,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Image.asset('assets/icons/Nova_com.png', width: 32, height: 32),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text(
-                    'Conversations',
-                    style: TextStyle(color: Colors.white, fontSize: 18),
-                  ),
+          Semantics(
+            label: 'History actions',
+            onLongPress: () => _actions(const Offset(16, 58), history: true),
+            child: GestureDetector(
+              onLongPressStart: (details) =>
+                  _actions(details.globalPosition, history: true),
+              onSecondaryTapDown: (details) =>
+                  _actions(details.globalPosition, history: true),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
                 ),
-                IconButton(
-                  tooltip: 'Refresh history',
-                  onPressed: _loadingHistory ? null : () => _loadHistory(),
-                  icon: const Icon(Icons.refresh, color: Colors.white70),
+                decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: _border)),
                 ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: OutlinedButton.icon(
-              onPressed: _busy ? null : _newChat,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: appGold,
-                side: const BorderSide(color: appGold),
+                child: Row(
+                  children: [
+                    _portrait(),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text('Nova AI', style: TextStyle(fontSize: 16)),
+                    ),
+                    if (!wide)
+                      IconButton(
+                        tooltip: 'Close conversations',
+                        onPressed: _closeDrawer,
+                        icon: const Icon(Icons.chevron_left, color: _muted),
+                      ),
+                  ],
+                ),
               ),
-              icon: const Icon(Icons.add),
-              label: const Text('New chat'),
             ),
           ),
-          if (_historyError != null)
-            _notice(_historyError!, () => _loadHistory()),
           Expanded(
             child: ListView(
+              padding: EdgeInsets.zero,
               children: [
+                _usageCard(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                  child: SizedBox(
+                    height: 52,
+                    child: ElevatedButton.icon(
+                      onPressed: _busy ? null : _newChat,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _purple,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        elevation: 0,
+                      ),
+                      icon: const Icon(Icons.add, size: 20),
+                      label: const Text(
+                        'New Chat',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  child: Text(
+                    'CONVERSATIONS',
+                    style: TextStyle(
+                      color: _muted,
+                      fontSize: 12,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ),
+                if (_historyError != null)
+                  _notice(_historyError!, () => _loadHistory()),
                 if (_sessions.isEmpty &&
                     !_loadingHistory &&
                     _historyError == null)
@@ -447,41 +788,96 @@ class _NovaPageState extends State<NovaPage> {
                     padding: EdgeInsets.all(24),
                     child: Text(
                       'No conversations yet.',
-                      style: TextStyle(color: Colors.white70),
+                      style: TextStyle(color: _muted),
                     ),
                   ),
                 for (final session in _sessions)
-                  ListTile(
-                    selected: session.id == _sessionId,
-                    selectedTileColor: appSurface,
-                    onTap: _busy ? null : () => _openSession(session.id),
-                    title: Text(
-                      session.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 2,
                     ),
-                    subtitle: Text(
-                      [
-                        if (session.locked)
-                          session.endedAt != null ? 'Ended' : 'Expired',
-                        if (session.preview.isNotEmpty) session.preview,
-                        if (session.lastInteractionAt != null)
-                          _date(session.lastInteractionAt!),
-                      ].join('\n'),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 12,
+                    child: Container(
+                      key: ValueKey('nova-session-${session.id}'),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border(
+                          left: BorderSide(
+                            color: session.id == _sessionId
+                                ? _purple
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
                       ),
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'Delete conversation',
-                      onPressed: _busy ? null : () => _delete(session),
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: Colors.white60,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                        ),
+                        selected: session.id == _sessionId,
+                        selectedTileColor: _navy,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        onTap: _busy ? null : () => _openSession(session.id),
+                        onLongPress: _busy ? null : () => _delete(session),
+                        leading: const Text(
+                          '💬',
+                          style: TextStyle(fontSize: 22),
+                        ),
+                        minLeadingWidth: 18,
+                        horizontalTitleGap: 10,
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                session.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            if (session.locked)
+                              Container(
+                                margin: const EdgeInsets.only(left: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _amber.withValues(alpha: .2),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  session.endedAt != null ? 'Ended' : 'Expired',
+                                  style: const TextStyle(
+                                    color: _amber,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          session.preview.isEmpty
+                              ? 'No messages'
+                              : session.preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: _muted, fontSize: 12),
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Delete conversation',
+                          onPressed: _busy ? null : () => _delete(session),
+                          padding: EdgeInsets.zero,
+                          icon: const Text(
+                            '🗑️',
+                            style: TextStyle(fontSize: 22),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -489,7 +885,7 @@ class _NovaPageState extends State<NovaPage> {
                   const Center(
                     child: Padding(
                       padding: EdgeInsets.all(16),
-                      child: CircularProgressIndicator(color: appGold),
+                      child: CircularProgressIndicator(color: _purple),
                     ),
                   ),
                 if (_hasNext && !_loadingHistory)
@@ -497,7 +893,7 @@ class _NovaPageState extends State<NovaPage> {
                     onPressed: () => _loadHistory(more: true),
                     child: const Text(
                       'Load more',
-                      style: TextStyle(color: appGold),
+                      style: TextStyle(color: _purpleLight),
                     ),
                   ),
               ],
@@ -510,8 +906,11 @@ class _NovaPageState extends State<NovaPage> {
 
   Widget _bubble(NovaMessage message) {
     final user = message.role == 'user';
+    final time = message.id == 'welcome'
+        ? (_sessionId == null ? _welcomeTime : null)
+        : message.createdAt;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: EdgeInsets.fromLTRB(user ? 16 : 12, 8, user ? 16 : 27, 8),
       child: Row(
         mainAxisAlignment: user
             ? MainAxisAlignment.end
@@ -521,232 +920,248 @@ class _NovaPageState extends State<NovaPage> {
           if (user) const SizedBox(width: 40),
           if (!user)
             Padding(
-              padding: const EdgeInsets.only(right: 8, top: 4),
-              child: Image.asset(
-                'assets/icons/Nova_com.png',
-                width: 28,
-                height: 28,
-              ),
+              // Seven pixels keeps the phone bubble at x=51.
+              padding: const EdgeInsets.only(right: 7),
+              child: _portrait(),
             ),
           Flexible(
             flex: 5,
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: user ? appGold : appSurface,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: message.status == 'pending'
-                  ? const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: appGold,
-                          ),
+            child: Column(
+              crossAxisAlignment: user
+                  ? CrossAxisAlignment.end
+                  : CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Semantics(
+                  label: user ? 'Message' : 'Reply actions',
+                  onLongPress: !user && message.status != 'pending'
+                      ? () => _copyMenu(message, const Offset(55, 100))
+                      : null,
+                  child: GestureDetector(
+                    onLongPressStart: !user && message.status != 'pending'
+                        ? (details) =>
+                              _copyMenu(message, details.globalPosition)
+                        : null,
+                    onSecondaryTapDown: !user && message.status != 'pending'
+                        ? (details) =>
+                              _copyMenu(message, details.globalPosition)
+                        : null,
+                    child: Container(
+                      key: ValueKey('nova-bubble-${message.id}'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: user ? _purple : _border,
+                        borderRadius: BorderRadius.only(
+                          topLeft: const Radius.circular(12),
+                          topRight: const Radius.circular(12),
+                          bottomLeft: Radius.circular(user ? 12 : 4),
+                          bottomRight: Radius.circular(user ? 4 : 12),
                         ),
-                        SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            'Nova is thinking...',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (user)
-                          SelectableText(
-                            message.content,
-                            style: const TextStyle(color: appDarkSurface),
-                          )
-                        else
-                          MarkdownBody(
-                            data: message.displayContent,
-                            selectable: true,
-                            styleSheet:
-                                MarkdownStyleSheet.fromTheme(
-                                  Theme.of(context),
-                                ).copyWith(
-                                  p: const TextStyle(
-                                    color: Colors.white,
-                                    height: 1.5,
+                      ),
+                      child: message.status == 'pending'
+                          ? const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  width: 14,
+                                  height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: _purpleLight,
                                   ),
-                                  h1: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 22,
-                                  ),
-                                  h2: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 20,
-                                  ),
-                                  h3: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                  ),
-                                  listBullet: const TextStyle(
-                                    color: Colors.white,
-                                  ),
-                                  code: const TextStyle(
-                                    color: appDarkSurface,
-                                    backgroundColor: appCream,
-                                  ),
-                                  a: const TextStyle(color: appGold),
                                 ),
-                            onTapLink: (_, href, _) async {
-                              final uri = Uri.tryParse(href ?? '');
-                              if (uri == null ||
-                                  !['https', 'http'].contains(uri.scheme))
-                                return;
-                              try {
-                                if (!await launchUrl(
-                                      uri,
-                                      mode: LaunchMode.externalApplication,
-                                    ) &&
-                                    mounted) {
-                                  setState(
-                                    () => _error = 'Unable to open this link.',
-                                  );
-                                }
-                              } catch (_) {
-                                if (mounted)
-                                  setState(
-                                    () => _error = 'Unable to open this link.',
-                                  );
-                              }
-                            },
-                          ),
-                        if (!user)
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: IconButton(
-                              tooltip: 'Copy reply',
-                              iconSize: 16,
-                              icon: const Icon(
-                                Icons.copy_outlined,
-                                color: Colors.white60,
-                              ),
-                              onPressed: () => Clipboard.setData(
-                                ClipboardData(text: message.displayContent),
-                              ),
+                                SizedBox(width: 10),
+                                Flexible(
+                                  child: Text(
+                                    'Nova is thinking...',
+                                    style: TextStyle(color: Colors.white70),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (user)
+                                  SelectableText(
+                                    message.content,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      height: 1.7,
+                                    ),
+                                  )
+                                else
+                                  MarkdownBody(
+                                    data: message.displayContent,
+                                    // Let the bubble own long press; copying is in its
+                                    // context menu rather than competing text selection.
+                                    selectable: false,
+                                    styleSheet:
+                                        MarkdownStyleSheet.fromTheme(
+                                          Theme.of(context),
+                                        ).copyWith(
+                                          p: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 14,
+                                            height: 1.7,
+                                          ),
+                                          h1: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 22,
+                                          ),
+                                          h2: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 20,
+                                          ),
+                                          h3: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 18,
+                                          ),
+                                          listBullet: const TextStyle(
+                                            color: Colors.white,
+                                          ),
+                                          code: const TextStyle(
+                                            color: Colors.white,
+                                            backgroundColor: _navy,
+                                          ),
+                                          a: const TextStyle(
+                                            color: _purpleLight,
+                                          ),
+                                        ),
+                                    onTapLink: (_, href, _) async {
+                                      final uri = Uri.tryParse(href ?? '');
+                                      if (uri == null ||
+                                          ![
+                                            'https',
+                                            'http',
+                                          ].contains(uri.scheme))
+                                        return;
+                                      try {
+                                        if (!await launchUrl(
+                                              uri,
+                                              mode: LaunchMode
+                                                  .externalApplication,
+                                            ) &&
+                                            mounted) {
+                                          setState(
+                                            () => _error =
+                                                'Unable to open this link.',
+                                          );
+                                        }
+                                      } catch (_) {
+                                        if (mounted)
+                                          setState(
+                                            () => _error =
+                                                'Unable to open this link.',
+                                          );
+                                      }
+                                    },
+                                  ),
+                              ],
                             ),
-                          ),
-                      ],
                     ),
+                  ),
+                ),
+                if (time != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, right: 4, top: 8),
+                    child: Text(
+                      _time(time),
+                      key: ValueKey('nova-time-${message.id}'),
+                      style: const TextStyle(fontSize: 11, color: _muted),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (!user) const SizedBox(width: 40),
         ],
       ),
     );
+  }
+
+  String _time(DateTime date) {
+    final local = date.toLocal();
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    return '${hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')} ${local.hour < 12 ? 'AM' : 'PM'}';
+  }
+
+  Future<void> _copyMenu(NovaMessage message, Offset position) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final copy = await showMenu<bool>(
+      context: context,
+      color: _navy,
+      position: RelativeRect.fromRect(
+        position & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: const [PopupMenuItem(value: true, child: Text('Copy reply'))],
+    );
+    if (copy == true)
+      await Clipboard.setData(ClipboardData(text: message.displayContent));
   }
 
   Widget _chat(bool wide) => Column(
     children: [
       SafeArea(
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Container(
+          key: const ValueKey('nova-header'),
+          height: 58,
+          decoration: const BoxDecoration(
+            color: _navy,
+            border: Border(bottom: BorderSide(color: _border)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
             children: [
               if (!wide)
                 IconButton(
                   tooltip: 'Conversations',
                   onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                  icon: const Icon(Icons.menu, color: Colors.white),
-                ),
-              Image.asset('assets/icons/Nova_com.png', width: 36, height: 36),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Nova',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      _session?.title ?? 'AI Assistant',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white60,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'New chat',
-                onPressed: _busy ? null : _newChat,
-                icon: const Icon(Icons.add_comment_outlined, color: appGold),
-              ),
-              IconButton(
-                tooltip: 'Refresh conversation',
-                onPressed: _busy
-                    ? null
-                    : () {
-                        _loadUsage();
-                        if (_sessionId != null) _openSession(_sessionId!);
-                      },
-                icon: const Icon(Icons.refresh, color: Colors.white70),
-              ),
-              if (_sessionId != null)
-                IconButton(
-                  tooltip: 'End conversation',
-                  onPressed: _busy || _locked || _pending != null ? null : _end,
-                  icon: const Icon(
-                    Icons.stop_circle_outlined,
-                    color: Colors.white70,
+                  icon: const Text(
+                    '☰',
+                    style: TextStyle(color: Colors.white, fontSize: 26),
                   ),
                 ),
-            ],
-          ),
-        ),
-      ),
-      const Divider(height: 1, color: Colors.white24),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _usage == null
-                  ? 'Loading usage...'
-                  : '${_usage!.remaining} remaining · ${_usage!.used} / ${_usage!.limit} questions',
-              style: const TextStyle(color: appGold, fontSize: 13),
-            ),
-            const SizedBox(height: 6),
-            LinearProgressIndicator(
-              value: _usage == null
-                  ? null
-                  : _usage!.limit > 0
-                  ? (_usage!.used / _usage!.limit).clamp(0.0, 1.0)
-                  : 0,
-              color: appGold,
-              backgroundColor: appSurface,
-              minHeight: 3,
-            ),
-            if (_usage?.resetsAt != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  'Resets at ${_date(_usage!.resetsAt!)}',
-                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+              Expanded(
+                child: Semantics(
+                  label: 'Conversation header actions',
+                  onLongPress: () => _actions(const Offset(55, 58)),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onLongPressStart: (details) =>
+                        _actions(details.globalPosition),
+                    onSecondaryTapDown: (details) =>
+                        _actions(details.globalPosition),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Nova AI Assistant',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        Text(
+                          _usage == null
+                              ? 'Loading usage...'
+                              : 'Online • ${_usage!.remaining} questions remaining',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: _online, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
       if (_usageError != null) _notice(_usageError!, _loadUsage),
@@ -765,17 +1180,17 @@ class _NovaPageState extends State<NovaPage> {
             _session?.endedAt != null
                 ? 'Conversation ended'
                 : 'Conversation expired',
-            style: const TextStyle(color: appGold),
+            style: const TextStyle(color: _amber),
           ),
         ),
       if (_usage != null && _usage!.remaining == 0)
         const Padding(
           padding: EdgeInsets.all(8),
-          child: Text('Usage limit reached', style: TextStyle(color: appGold)),
+          child: Text('Usage limit reached', style: TextStyle(color: _amber)),
         ),
       Expanded(
         child: _loadingChat
-            ? const Center(child: CircularProgressIndicator(color: appGold))
+            ? const Center(child: CircularProgressIndicator(color: _purple))
             : ListView(
                 controller: _scroll,
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -793,60 +1208,96 @@ class _NovaPageState extends State<NovaPage> {
                 ],
               ),
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _input,
-                enabled: _canSend,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 4000,
-                style: const TextStyle(color: Colors.white),
-                textInputAction: TextInputAction.newline,
-                decoration: InputDecoration(
-                  hintText: 'Message Nova...',
-                  hintStyle: const TextStyle(color: Colors.white54),
-                  counterStyle: const TextStyle(color: Colors.white54),
-                  filled: true,
-                  fillColor: appSurface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
+      Container(
+        key: const ValueKey('nova-composer'),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: const BoxDecoration(
+          color: _navy,
+          border: Border(top: BorderSide(color: _border)),
+        ),
+        child: Container(
+          key: const ValueKey('nova-input-wrapper'),
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: _chatBackground,
+            border: Border.all(color: _border),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _input,
+                  enabled: _canSend,
+                  minLines: 1,
+                  maxLines: 1,
+                  maxLength: 4000,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                  textInputAction: TextInputAction.send,
+                  onSubmitted: (_) {
+                    if (_canSend && _input.text.trim().isNotEmpty) _send();
+                  },
+                  decoration: const InputDecoration(
+                    hintText: 'Ask Nova anything...',
+                    hintStyle: TextStyle(color: _muted, fontSize: 14),
+                    counterText: '',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 4),
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 18),
-              child: ValueListenableBuilder(
-                valueListenable: _input,
-                builder: (context, value, child) => IconButton(
-                  tooltip: 'Send message',
-                  onPressed: _canSend && value.text.trim().isNotEmpty
-                      ? _send
-                      : null,
-                  icon: _sending
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: appGold,
+              Padding(
+                padding: const EdgeInsets.only(left: 10),
+                child: ValueListenableBuilder(
+                  valueListenable: _input,
+                  builder: (context, value, child) => IconButton(
+                    key: const ValueKey('nova-send'),
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(36, 36),
+                      maximumSize: const Size(36, 36),
+                      padding: EdgeInsets.zero,
+                      backgroundColor: _purple,
+                      disabledBackgroundColor: _navy,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    tooltip: 'Send message',
+                    onPressed: _canSend && value.text.trim().isNotEmpty
+                        ? _send
+                        : null,
+                    icon: _sending
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: _purpleLight,
+                            ),
+                          )
+                        : Icon(
+                            Icons.send,
+                            color: _canSend && value.text.trim().isNotEmpty
+                                ? Colors.white
+                                : _muted,
+                            size: 20,
                           ),
-                        )
-                      : Icon(
-                          Icons.send_rounded,
-                          color: _canSend && value.text.trim().isNotEmpty
-                              ? appGold
-                              : Colors.white30,
-                        ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ],
@@ -854,24 +1305,55 @@ class _NovaPageState extends State<NovaPage> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: _leaving,
+    canPop: _leaving && !_drawerOpen,
     onPopInvokedWithResult: (didPop, result) {
-      if (!didPop) _leave();
+      if (!didPop) {
+        if (_drawerOpen) {
+          _closeDrawer();
+        } else {
+          _leave();
+        }
+      }
     },
     child: LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 800;
         return Scaffold(
-          key: _scaffoldKey,
-          backgroundColor: appBackground,
-          drawer: wide
-              ? null
-              : Drawer(backgroundColor: appDarkSurface, child: _history()),
-          body: Row(
-            children: [
-              if (wide) SizedBox(width: 280, child: _history()),
-              Expanded(child: _chat(wide)),
-            ],
+          backgroundColor: _chatBackground,
+          body: Theme(
+            data: Theme.of(context).copyWith(
+              brightness: Brightness.dark,
+              textTheme: Theme.of(context).textTheme.apply(
+                bodyColor: Colors.white,
+                displayColor: Colors.white,
+              ),
+              popupMenuTheme: const PopupMenuThemeData(
+                color: _navy,
+                textStyle: TextStyle(color: Colors.white),
+              ),
+            ),
+            child: Scaffold(
+              key: _scaffoldKey,
+              backgroundColor: _chatBackground,
+              resizeToAvoidBottomInset: false,
+              onDrawerChanged: (open) => setState(() => _drawerOpen = open),
+              drawer: wide
+                  ? null
+                  : Drawer(
+                      width: constraints.maxWidth <= 480
+                          ? constraints.maxWidth * 2 / 3
+                          : 280,
+                      shape: const RoundedRectangleBorder(),
+                      backgroundColor: _sidebar,
+                      child: _history(false),
+                    ),
+              body: Row(
+                children: [
+                  if (wide) SizedBox(width: 280, child: _history(true)),
+                  Expanded(child: _chat(wide)),
+                ],
+              ),
+            ),
           ),
           bottomNavigationBar: AppBottomNavigationBar(
             selectedIndex: 4,

@@ -118,8 +118,8 @@ class _PostCardState extends State<PostCard> {
   Widget build(BuildContext context) {
     final isWitnessed = widget.post.witnessed;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
       decoration: BoxDecoration(
         color: appCard,
         borderRadius: BorderRadius.circular(16),
@@ -135,7 +135,7 @@ class _PostCardState extends State<PostCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildHeader(),
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
           if (widget.post.title != null &&
               widget.post.title!.trim().isNotEmpty) ...[
             Text(
@@ -146,7 +146,7 @@ class _PostCardState extends State<PostCard> {
                 color: Colors.black,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
           ],
           Text(
             widget.post.content,
@@ -158,9 +158,9 @@ class _PostCardState extends State<PostCard> {
           ),
           if (_showEditForm && widget.editFormBuilder != null)
             widget.editFormBuilder!(_toggleEditForm),
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
           const Divider(height: 1, color: Color(0xFFE2E2E2)),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(

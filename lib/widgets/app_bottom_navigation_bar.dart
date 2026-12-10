@@ -33,7 +33,7 @@ class AppBottomNavigationBar extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Container(
-            height: 60,
+            height: 74,
             decoration: const BoxDecoration(
               color: Color(0xFF2D3656),
               border: Border(top: BorderSide(color: Colors.white24, width: 1)),
@@ -41,10 +41,7 @@ class AppBottomNavigationBar extends StatelessWidget {
             child: Row(
               children: List.generate(icons.length, (index) {
                 final isSelected = selectedIndex == index;
-                final isAdd = index == 2;
-                final size = isSelected
-                    ? (isAdd ? 55.0 : 48.0)
-                    : (isAdd ? 50.0 : 42.0);
+                final size = isSelected ? 48.0 : 42.0;
                 return Expanded(
                   child: GestureDetector(
                     key: ValueKey('bottom-navigation-$index'),
@@ -59,8 +56,6 @@ class AppBottomNavigationBar extends StatelessWidget {
                           shape: BoxShape.circle,
                           color: isSelected
                               ? const Color(0xFFFFDE97)
-                              : isAdd
-                              ? const Color(0xFFD9D9D9)
                               : Colors.white,
                           boxShadow: isSelected
                               ? [
@@ -77,8 +72,8 @@ class AppBottomNavigationBar extends StatelessWidget {
                         child: Center(
                           child: Image.asset(
                             icons[index],
-                            width: isAdd ? 22 : 20,
-                            height: isAdd ? 22 : 20,
+                            width: 20,
+                            height: 20,
                             fit: BoxFit.contain,
                           ),
                         ),

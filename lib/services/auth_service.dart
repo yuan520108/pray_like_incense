@@ -74,6 +74,9 @@ class AuthService {
 
       final result = item is Map ? item : body;
 
+      if (result['status'] == 'authenticated') {
+        await apiClient.saveAuthentication(response);
+      }
       return Map<String, dynamic>.from(result);
     } on DioException catch (e) {
       throw _apiError('Failed to verify code', e);
@@ -90,6 +93,7 @@ class AuthService {
   }) async {
     try {
       final data = <String, dynamic>{
+        'client': 'app',
         'displayName': displayName,
         'handle': handle,
         'registrationToken': registrationToken,
@@ -123,6 +127,7 @@ class AuthService {
 
       final result = item is Map ? item : body;
 
+      await apiClient.saveAuthentication(response);
       return Map<String, dynamic>.from(result);
     } on DioException catch (e) {
       throw _apiError('Registration failed', e);
@@ -157,21 +162,21 @@ class AuthService {
       final body = e.response?.data;
       if (e.response?.statusCode == 401 ||
           (body is Map && body['code'] == 'AUTHENTICATION_REQUIRED')) {
+        await apiClient.clearSession();
         throw const UnauthenticatedException();
       }
       throw _apiError('Failed to check sign-in status', e);
     }
   }
 
-  // 5. 登出並清除本機保存的 Cookie
   Future<void> logout() async {
     try {
-      await apiClient.dio.post('v1/auth/logout', data: <String, dynamic>{});
+      await apiClient.dio.post('v1/auth/logout');
     } on DioException catch (error) {
-      await apiClient.cookieJar.deleteAll();
       throw _apiError('Sign-out failed', error);
+    } finally {
+      await apiClient.clearSession();
     }
-    await apiClient.cookieJar.deleteAll();
   }
 
   // 6. Google OAuth 登入
