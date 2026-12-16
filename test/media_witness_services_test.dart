@@ -10,7 +10,7 @@ Dio _recordingDio(
   Map<String, dynamic> Function(RequestOptions request) responseFor,
   void Function(RequestOptions request) onRequest,
 ) {
-  final dio = Dio(BaseOptions(baseUrl: 'https://testpray.54ucl.com/api/'));
+  final dio = Dio(BaseOptions(baseUrl: 'https://yuan.54ucl.com/api/'));
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {

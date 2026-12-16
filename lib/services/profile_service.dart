@@ -46,6 +46,21 @@ class ProfileService {
     }
   }
 
+  Future<ProfileInfo> getProfile(String userId) async {
+    try {
+      final response = await _dio.get(
+        'v1/profiles/${Uri.encodeComponent(userId)}',
+      );
+      final body = _asMap(response.data, 'profile response');
+      final data = _asMap(body['data'], 'profile response data');
+      return ProfileInfo.fromJson(
+        _asMap(data['item'], 'profile response item'),
+      );
+    } on DioException catch (error) {
+      throw _apiError('Failed to load profile', error);
+    }
+  }
+
   Future<ProfileInfo> getMyProfile() async {
     try {
       final response = await _dio.get('v1/profiles/me');

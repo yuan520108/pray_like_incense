@@ -161,6 +161,7 @@ class _WitnessComposerState extends State<WitnessComposer> {
               disabledBackgroundColor: const Color(0xFFFFE986),
               foregroundColor: Colors.black,
               minimumSize: const Size.fromHeight(48),
+              shape: const StadiumBorder(),
             ),
             child: _isSending
                 ? const SizedBox.square(
@@ -176,6 +177,7 @@ class _WitnessComposerState extends State<WitnessComposer> {
               backgroundColor: appGray,
               foregroundColor: Colors.black54,
               minimumSize: const Size.fromHeight(48),
+              shape: const StadiumBorder(),
             ),
             child: const Text('Cancel'),
           ),

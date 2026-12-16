@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_cookie_manager/dio_cookie_manager.dart';
@@ -5,11 +7,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiClient {
   static const String baseUrl = 'https://testpray.54ucl.com/api/';
+  static const String origin = 'https://testpray.54ucl.com';
 
   late final Dio dio;
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
-  static const String _tokenKey = 'api_access_token';
-  String? _accessToken;
   late final PersistCookieJar cookieJar;
   Future<void>? _refreshFuture;
   int _sessionVersion = 0;
@@ -19,7 +20,6 @@ class ApiClient {
   static Future<ApiClient> create() async {
     final client = ApiClient._();
 
-    client._accessToken = await client._storage.read(key: _tokenKey);
     client.cookieJar = PersistCookieJar(
       storage: _SecureCookieStorage(client._storage),
     );
@@ -31,7 +31,7 @@ class ApiClient {
         receiveTimeout: const Duration(seconds: 15),
         headers: {
           'Accept': 'application/json',
-          'Origin': 'https://testpray.54ucl.com',
+          'Origin': origin,
         },
       ),
     );
@@ -40,31 +40,65 @@ class ApiClient {
     client.dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          options.extra['sessionVersion'] = client._sessionVersion;
-          if (options.uri.origin == Uri.parse(baseUrl).origin) {
-            for (final key in options.headers.keys.toList()) {
-              if (key.toLowerCase() == 'authorization') {
-                options.headers.remove(key);
-              }
-            }
-            if (client._accessToken != null &&
-                options.uri.path != '/api/v1/auth/refresh') {
-              options.headers['Authorization'] =
-                  'Bearer ${client._accessToken}';
-            }
+          if (options.uri.path.contains('/auth/otp/')) {
+            developer.log(
+              'OTP request: ${options.method} ${options.uri.path}',
+              name: 'auth.otp',
+            );
           }
+          options.extra['sessionVersion'] = client._sessionVersion;
+          // Authentication is cookie-only per the API contract.
           // 为所有POST/PUT/DELETE请求添加常见的CSRF相关头
           if (options.method == 'POST' ||
               options.method == 'PUT' ||
               options.method == 'PATCH' ||
               options.method == 'DELETE') {
             options.headers['X-Requested-With'] = 'XMLHttpRequest';
-            options.headers['Referer'] = 'https://testpray.54ucl.com/';
-            options.headers['Origin'] = 'https://testpray.54ucl.com';
+            options.headers['Referer'] = '$origin/';
+            options.headers['Origin'] = origin;
           }
           return handler.next(options);
         },
+        onResponse: (response, handler) {
+          if (response.requestOptions.uri.path.contains('/auth/otp/')) {
+            final body = response.data;
+            String? backendStatus;
+            String? backendMessage;
+            if (body is Map) {
+              backendStatus = body['status'] is String
+                  ? body['status'] as String
+                  : null;
+              backendMessage = body['message'] is String
+                  ? body['message'] as String
+                  : null;
+            }
+            developer.log(
+              'OTP response: HTTP ${response.statusCode}, status=$backendStatus, message=$backendMessage',
+              name: 'auth.otp',
+              level: backendStatus == 'error' ? 900 : 800,
+            );
+          }
+          return handler.next(response);
+        },
         onError: (error, handler) async {
+          if (error.requestOptions.uri.path.contains('/auth/otp/')) {
+            final body = error.response?.data;
+            String? backendCode;
+            String? backendMessage;
+            if (body is Map) {
+              backendCode = body['code'] is String
+                  ? body['code'] as String
+                  : null;
+              backendMessage = body['message'] is String
+                  ? body['message'] as String
+                  : null;
+            }
+            developer.log(
+              'OTP error: ${error.type.name}, HTTP ${error.response?.statusCode}, code=$backendCode, message=$backendMessage',
+              name: 'auth.otp',
+              level: 1000,
+            );
+          }
           final request = error.requestOptions;
           final path = request.uri.path;
           final isAuthRequest =
@@ -111,62 +145,24 @@ class ApiClient {
   }
 
   Future<void> _performRefresh() async {
-    final response = await dio.post('v1/auth/refresh');
-    await saveAuthentication(response);
+    await dio.post('v1/auth/refresh', data: null);
     _sessionVersion++;
   }
 
   Future<bool> hasAccessSession() async =>
-      _accessToken != null ||
       (await cookieJar.loadForRequest(Uri.parse(baseUrl))).any(
         (cookie) => cookie.name == 'identity_access' && cookie.value.isNotEmpty,
       );
 
   Future<void> saveAuthentication(Response<dynamic> response) async {
-    final body = response.data;
-    final data = body is Map ? body['data'] : null;
-    final item = data is Map ? data['item'] : null;
-    String? token;
-    for (final source in [item, data, body]) {
-      if (source is! Map) continue;
-      for (final field in ['accessToken', 'access_token', 'token']) {
-        final value = source[field];
-        if (value is String && value.trim().isNotEmpty) {
-          token = value.trim();
-          break;
-        }
-      }
-      if (token != null) break;
-    }
-    final authorization = response.headers.value('authorization');
-    token ??= authorization == null
-        ? null
-        : RegExp(
-            r'^Bearer\s+(\S+)$',
-            caseSensitive: false,
-          ).firstMatch(authorization.trim())?.group(1);
-    if (token != null) {
-      if (token.contains(RegExp(r'\s'))) {
-        throw const FormatException(
-          'The API returned an invalid access token.',
-        );
-      }
-      await _storage.write(key: _tokenKey, value: token);
-      _accessToken = token;
-    } else {
-      _accessToken = null;
-      await _storage.delete(key: _tokenKey);
-    }
     if (!await hasAccessSession()) {
       throw const FormatException(
-        'The API returned neither an access token nor a sign-in cookie.',
+        'The API returned no sign-in cookie.',
       );
     }
   }
 
   Future<void> clearSession() async {
-    _accessToken = null;
-    await _storage.delete(key: _tokenKey);
     await cookieJar.deleteAll();
   }
 }

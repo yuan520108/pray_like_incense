@@ -98,7 +98,7 @@ class _HomePageState extends State<HomePage> {
 
   _FeedTab _feedTab = _FeedTab.posts;
   String? _selectedCategory = _categories.first;
-  String? _selectedPrivacy;
+  String? _selectedPrivacy = 'public';
   String _postCategory = _categories.first;
   String _postPrivacy = 'public';
   String? _createMode;
@@ -108,6 +108,7 @@ class _HomePageState extends State<HomePage> {
   List<String?> _pageStartCursors = [null];
   int _currentPageIndex = 0;
   int _selectedIndex = 0;
+  bool _friendViewIsFriendsOnly = true;
   int _unreadCount = 0;
   int _feedRequestToken = 0;
   String _voiceTranscript = '';
@@ -117,6 +118,7 @@ class _HomePageState extends State<HomePage> {
   bool _isLoading = false;
   bool _isSubmittingPost = false;
   bool _isListeningToPost = false;
+  double _postSoundLevel = 0;
   bool _hasImportedTranscript = false;
   bool _titleError = false;
   bool _contentError = false;
@@ -296,14 +298,14 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  PrayerPost _toDisplayPost(posts.PrayerPost post) {
+  PrayerPost _toDisplayPost(PrayerPost post) {
     return PrayerPost(
       postId: post.postId,
       userId: post.userId,
-      authorName: post.author?.displayName,
-      avatarUrl: post.author?.avatarUrl == null
+      authorName: post.authorName,
+      avatarUrl: post.avatarUrl == null
           ? null
-          : _resolveMediaUrl(post.author!.avatarUrl!),
+          : _resolveMediaUrl(post.avatarUrl!),
       title: post.title,
       content: post.content,
       category: post.category,
@@ -351,6 +353,13 @@ class _HomePageState extends State<HomePage> {
     _feedRequestToken++;
     setState(() {
       _feedTab = tab;
+      if (tab == _FeedTab.witnesses) {
+        _selectedPrivacy = null;
+        _selectedCategory = null;
+      } else if (tab == _FeedTab.posts) {
+        _selectedPrivacy = 'public';
+        _selectedCategory = null;
+      }
       _isLoading = false;
       _hasMore = true;
       _nextCursor = null;
@@ -372,6 +381,7 @@ class _HomePageState extends State<HomePage> {
     _feedRequestToken++;
     setState(() {
       _selectedCategory = category;
+      _selectedPrivacy = null;
       _feedTab = _FeedTab.posts;
       _isLoading = false;
       _hasMore = true;
@@ -420,11 +430,101 @@ class _HomePageState extends State<HomePage> {
     }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            NotificationPage(notificationsService: widget.notificationsService),
+        builder: (_) => NotificationPage(
+          notificationsService: widget.notificationsService,
+          onNotificationTap: _handleNotificationTap,
+        ),
       ),
     );
     _loadUnreadCount();
+  }
+
+  Future<bool> _handleNotificationTap(NotificationItem notification) async {
+    final targetType = notification.targetType.toLowerCase();
+    final refType = notification.refType.toLowerCase();
+
+    if (targetType == 'user') {
+      final userId =
+          notification.actor?.userId ??
+          (notification.refType == 'invitation'
+              ? notification.refId
+              : notification.targetId);
+      if (!mounted) return false;
+      Navigator.of(context).pop();
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ProfilePage(
+            user: widget.user,
+            profileService: _profileService,
+            userId: userId,
+          ),
+        ),
+      );
+      return true;
+    }
+
+    if (targetType == 'post' || refType == 'post') {
+      try {
+        final postId = refType == 'post'
+            ? notification.refId
+            : notification.targetId;
+        final post = await widget.postsRepository.getPost(postId);
+        if (!mounted) return false;
+        Navigator.of(context).pop();
+        setState(() {
+          _selectedIndex = 0;
+          _createMode = null;
+          _feedTab = _FeedTab.posts;
+          _selectedCategory = post.category;
+          _selectedPrivacy = post.privacy;
+          _posts
+            ..clear()
+            ..add(post);
+          _witnesses.clear();
+        });
+        return true;
+      } catch (error) {
+        if (mounted) {
+          _showMessage(error.toString());
+        }
+        return false;
+      }
+    }
+
+    if (targetType == 'activity') {
+      if (!mounted) return false;
+      Navigator.of(context).pop();
+      setState(() {
+        _selectedIndex = 0;
+        _selectedCategory = 'Tribe Prayer';
+        _selectedPrivacy = null;
+        _feedTab = _FeedTab.activities;
+        _createMode = null;
+      });
+      return true;
+    }
+
+    if (notification.messageKey.contains('friend')) {
+      final userId =
+          notification.actor?.userId ??
+          (notification.refType == 'invitation'
+              ? notification.refId
+              : notification.targetId);
+      if (!mounted) return false;
+      Navigator.of(context).pop();
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ProfilePage(
+            user: widget.user,
+            profileService: _profileService,
+            userId: userId,
+          ),
+        ),
+      );
+      return true;
+    }
+
+    return false;
   }
 
   Future<void> _openYCoinHistory() async {
@@ -566,21 +666,37 @@ class _HomePageState extends State<HomePage> {
     if (_isStartingPostSpeech) return;
     if (_postSpeech.isListening) {
       await _postSpeech.stop();
-      if (mounted) setState(() => _isListeningToPost = false);
+      if (mounted) {
+        setState(() {
+          _isListeningToPost = false;
+          _postSoundLevel = 0;
+        });
+      }
       return;
     }
 
-    setState(() => _isStartingPostSpeech = true);
+    setState(() {
+      _isStartingPostSpeech = true;
+      _postSoundLevel = 0;
+    });
     try {
       final available = await _postSpeech.initialize(
         onStatus: (status) {
           if (status == 'done' || status == 'notListening') {
-            if (mounted) setState(() => _isListeningToPost = false);
+            if (mounted) {
+              setState(() {
+                _isListeningToPost = false;
+                _postSoundLevel = 0;
+              });
+            }
           }
         },
         onError: (error) {
           if (!mounted) return;
-          setState(() => _isListeningToPost = false);
+          setState(() {
+            _isListeningToPost = false;
+            _postSoundLevel = 0;
+          });
           _showMessage('Speech recognition failed: ${error.errorMsg}');
         },
       );
@@ -589,10 +705,13 @@ class _HomePageState extends State<HomePage> {
       }
       if (!mounted || _createMode != 'voice') return;
       await _postSpeech.listen(
-        localeId: _speechLocale,
         listenOptions: stt.SpeechListenOptions(
           listenFor: const Duration(seconds: 60),
+          localeId: _speechLocale,
         ),
+        onSoundLevelChange: (level) {
+          if (mounted) setState(() => _postSoundLevel = level);
+        },
         onResult: (result) {
           if (!mounted) return;
           final transcript = result.recognizedWords;
@@ -608,7 +727,10 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _isListeningToPost = false);
+      setState(() {
+        _isListeningToPost = false;
+        _postSoundLevel = 0;
+      });
       _showMessage(error.toString());
     } finally {
       if (mounted) setState(() => _isStartingPostSpeech = false);
@@ -639,7 +761,7 @@ class _HomePageState extends State<HomePage> {
         setState(() {
           _selectedIndex = 0;
           _selectedCategory = _categories.first;
-          _selectedPrivacy = null;
+          _selectedPrivacy = 'public';
           _feedTab = _FeedTab.posts;
         });
         _loadFeed(refresh: true);
@@ -648,7 +770,7 @@ class _HomePageState extends State<HomePage> {
         setState(() {
           _selectedIndex = 1;
           _selectedCategory = null;
-          _selectedPrivacy = null;
+          _selectedPrivacy = 'public';
           _feedTab = _FeedTab.posts;
         });
         _loadFeed(refresh: true);
@@ -662,6 +784,7 @@ class _HomePageState extends State<HomePage> {
       case 3:
         setState(() {
           _selectedIndex = 3;
+          _friendViewIsFriendsOnly = false;
           _createMode = null;
         });
         break;
@@ -724,9 +847,14 @@ class _HomePageState extends State<HomePage> {
               ? AppBar(
                   backgroundColor: appBackground,
                   foregroundColor: Colors.white,
+                  centerTitle: true,
                   title: Text(
                     _createMode == null
-                        ? ''
+                        ? (_selectedIndex == 3
+                              ? (_friendViewIsFriendsOnly
+                                    ? 'Friends List'
+                                    : 'Add Friend')
+                              : '')
                         : switch (_createMode) {
                             'text' => 'Create text post',
                             'voice' => 'Create voice post',
@@ -742,7 +870,19 @@ class _HomePageState extends State<HomePage> {
           body: _createMode != null
               ? _buildCreatePostScreen()
               : _selectedIndex == 3
-              ? FriendSearchPage(friendsService: _friendsService)
+              ? SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: FriendSearchPage(
+                    friendsService: _friendsService,
+                    friendsOnly: _friendViewIsFriendsOnly,
+                    onAddFriend: () {
+                      setState(() {
+                        _friendViewIsFriendsOnly = false;
+                      });
+                    },
+                  ),
+                )
               : SafeArea(top: true, bottom: false, child: _buildFeed()),
           bottomNavigationBar: AppBottomNavigationBar(
             selectedIndex: _selectedIndex,
@@ -771,47 +911,38 @@ class _HomePageState extends State<HomePage> {
     final itemCount = _feedTab == _FeedTab.posts
         ? visiblePosts.length
         : visibleWitnesses.length;
-    final header = SliverToBoxAdapter(
-      child: Column(
-        children: [
-          _buildHomeHeader(),
-          const Divider(height: 1, color: Colors.white24),
-          _buildFeedFilters(),
-        ],
-      ),
-    );
-    if (_feedTab == _FeedTab.activities &&
-        _tribeNames.containsKey(_tribeCode)) {
-      return Column(
-        children: [
-          _buildHomeHeader(),
-          const Divider(height: 1, color: Colors.white24),
-          _buildFeedFilters(),
-          Expanded(
-            child: ActivitiesPanel(
-              key: ValueKey(_tribeCode),
-              tribeCode: _tribeCode!,
-              service: _activitiesService,
-              mediaService: widget.mediaService,
-            ),
-          ),
-        ],
-      );
-    }
     return RefreshIndicator(
       onRefresh: _refreshHome,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          header,
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
-              if (index == itemCount) return _buildFeedFooter(itemCount);
-              return _feedTab == _FeedTab.posts
-                  ? _buildPostCard(visiblePosts[index])
-                  : _buildWitnessCard(visibleWitnesses[index]);
-            }, childCount: itemCount + 1),
+          SliverToBoxAdapter(child: _buildHomeHeader()),
+          const SliverToBoxAdapter(
+            child: Divider(height: 1, color: Colors.white24),
           ),
+          SliverToBoxAdapter(child: _buildFeedFilters()),
+          if (_feedTab == _FeedTab.activities &&
+              _tribeNames.containsKey(_tribeCode))
+            SliverFillRemaining(
+              hasScrollBody: true,
+              child: ActivitiesPanel(
+                key: ValueKey(_tribeCode),
+                tribeCode: _tribeCode!,
+                service: _activitiesService,
+                mediaService: widget.mediaService,
+              ),
+            )
+          else
+            SliverList(
+              delegate: SliverChildBuilderDelegate((context, index) {
+                if (index == itemCount) {
+                  return _buildFeedFooter(itemCount);
+                }
+                return _feedTab == _FeedTab.posts
+                    ? _buildPostCard(visiblePosts[index])
+                    : _buildWitnessCard(visibleWitnesses[index]);
+              }, childCount: itemCount + 1),
+            ),
         ],
       ),
     );
@@ -821,29 +952,18 @@ class _HomePageState extends State<HomePage> {
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isSmallPhone = screenWidth <= 480;
     final isMobile = screenWidth <= 768;
-    final avatarSize = isSmallPhone ? 52.0 : (isMobile ? 56.0 : 64.0);
+    final avatarSize = isSmallPhone ? 48.0 : (isMobile ? 52.0 : 60.0);
     final avatarBorderWidth = isMobile ? 2.0 : 3.0;
     final displayName = _displayName;
     final avatarInitial = displayName.trim().isEmpty
         ? '?'
         : displayName.trim().characters.first.toUpperCase();
-    final avatarFallback = DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Color(0xFFCCCCCC),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF667EEA), Color(0xFF764BA2)],
-        ),
-      ),
+    final avatarFallback = ColoredBox(
+      color: const Color(0xFFCCCCCC),
       child: Center(
         child: Text(
           avatarInitial,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: avatarSize * 0.4,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(color: Colors.white, fontSize: avatarSize * 0.4),
         ),
       ),
     );
@@ -858,166 +978,178 @@ class _HomePageState extends State<HomePage> {
 
     return Container(
       color: const Color(0xFF2D3656),
-      padding: EdgeInsets.symmetric(
-        horizontal: isSmallPhone ? 20 : (isMobile ? 24 : 28),
-        vertical: 20,
-      ),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: _openProfile,
-                  borderRadius: BorderRadius.circular(24),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: avatarSize,
-                        height: avatarSize,
-                        padding: EdgeInsets.all(avatarBorderWidth),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x4D000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: ClipOval(
-                          child: avatarUrl == null
-                              ? avatarFallback
-                              : Image.network(
-                                  avatarUrl,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                  errorBuilder: (context, error, stackTrace) =>
-                                      avatarFallback,
-                                ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: isSmallPhone ? 12 : 16,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
+          SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: _openProfile,
+                    borderRadius: BorderRadius.circular(24),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: avatarSize,
+                          height: avatarSize,
+                          padding: EdgeInsets.all(avatarBorderWidth),
+                          decoration: const BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: const [
+                            shape: BoxShape.circle,
+                            boxShadow: [
                               BoxShadow(
-                                color: Color(0x26000000),
-                                blurRadius: 6,
+                                color: Color(0x4D000000),
+                                blurRadius: 8,
                                 offset: Offset(0, 2),
                               ),
                             ],
                           ),
-                          child: Text(
-                            displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.black,
-                              fontSize: isSmallPhone
-                                  ? 15
-                                  : (isMobile ? 16 : 17),
-                              fontWeight: FontWeight.w600,
+                          child: ClipOval(
+                            child: avatarUrl == null
+                                ? avatarFallback
+                                : Image.network(
+                                    avatarUrl,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    errorBuilder:
+                                        (context, error, stackTrace) =>
+                                            avatarFallback,
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isSmallPhone ? 12 : 16,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x26000000),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.black,
+                                fontSize: isSmallPhone
+                                    ? 13
+                                    : (isMobile ? 14 : 15),
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              _buildNotificationButton(),
-              const SizedBox(width: 12),
-              YCoinDisplay(
-                balance: _yCoinBalance ?? '--',
-                onTap: _openYCoinHistory,
-              ),
-            ],
+                const SizedBox(width: 8),
+                _buildNotificationButton(),
+                const SizedBox(width: 6),
+                YCoinDisplay(
+                  balance: _yCoinBalance ?? '--',
+                  onTap: _openYCoinHistory,
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 28),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: _openTribe,
-                  borderRadius: BorderRadius.circular(24),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: isSmallPhone ? 40 : (isMobile ? 42 : 46),
-                        height: isSmallPhone ? 40 : (isMobile ? 42 : 46),
-                        decoration: BoxDecoration(
-                          color: tribeIconPath == null
-                              ? const Color(0xFFD9D9D9)
-                              : Colors.transparent,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFF8B6F47),
-                            width: 2,
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 44,
+            child: Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: _openTribe,
+                    borderRadius: BorderRadius.circular(24),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: tribeIconPath == null
+                                ? const Color(0xFFD9D9D9)
+                                : Colors.transparent,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFF8B6F47),
+                              width: 2,
+                            ),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: tribeIconPath == null
+                              ? null
+                              : Image.asset(tribeIconPath, fit: BoxFit.cover),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _tribeName.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1,
+                              shadows: [
+                                Shadow(color: Colors.black38, blurRadius: 4),
+                              ],
+                            ),
                           ),
                         ),
-                        clipBehavior: Clip.antiAlias,
-                        child: tribeIconPath == null
-                            ? null
-                            : Image.asset(tribeIconPath, fit: BoxFit.cover),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          _tribeName.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0,
-                            shadows: [
-                              Shadow(color: Colors.black38, blurRadius: 4),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              _buildHeaderAction(
-                tooltip: 'Family & Community',
-                onTap: () => _onNavigationSelected(3),
-                child: Image.asset(
-                  'assets/icons/mdi_family.png',
-                  width: 32,
-                  height: 32,
-                  fit: BoxFit.contain,
-                ),
-              ),
-              const SizedBox(width: 12),
-              _buildHeaderAction(
-                tooltip: 'Sign out',
-                onTap: _onLogout,
-                child: const Text(
-                  'Logout',
-                  maxLines: 1,
-                  style: TextStyle(
-                    color: Color(0xFF8B6F47),
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+                _buildHeaderAction(
+                  tooltip: 'Family & Community',
+                  onTap: () {
+                    setState(() {
+                      _selectedIndex = 3;
+                      _friendViewIsFriendsOnly = true;
+                      _createMode = null;
+                    });
+                  },
+                  width: 42,
+                  child: Image.asset(
+                    'assets/icons/mdi_family.png',
+                    width: 28,
+                    height: 28,
+                    fit: BoxFit.contain,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                _buildHeaderAction(
+                  tooltip: 'Sign out',
+                  onTap: _onLogout,
+                  width: 42,
+                  child: const Text(
+                    'LOG OUT',
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: Color(0xFF8B6F47),
+                      fontSize: 9,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1026,8 +1158,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildNotificationButton() {
     return SizedBox(
-      width: 46,
-      height: 46,
+      width: 44,
+      height: 44,
       child: Material(
         color: Colors.white.withValues(alpha: 0.15),
         shape: const CircleBorder(),
@@ -1041,7 +1173,7 @@ class _HomePageState extends State<HomePage> {
                 child: Icon(
                   Icons.notifications_none,
                   color: Colors.white,
-                  size: 27,
+                  size: 26,
                 ),
               ),
               if (_unreadCount > 0)
@@ -1082,18 +1214,18 @@ class _HomePageState extends State<HomePage> {
     required String tooltip,
     required VoidCallback onTap,
     required Widget child,
-    double width = 48,
+    double width = 42,
   }) {
     return Tooltip(
       message: tooltip,
       child: SizedBox(
         width: width,
-        height: 48,
+        height: 42,
         child: Material(
           color: appCream,
-          shape: const StadiumBorder(),
+          shape: const CircleBorder(),
           child: InkWell(
-            customBorder: const StadiumBorder(),
+            customBorder: const CircleBorder(),
             onTap: onTap,
             child: Center(child: child),
           ),
@@ -1107,9 +1239,9 @@ class _HomePageState extends State<HomePage> {
     return Column(
       children: [
         SizedBox(
-          height: 132,
+          height: 98,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             child: Row(
               children: [
                 if (isPrayerHub) ...[
@@ -1119,9 +1251,17 @@ class _HomePageState extends State<HomePage> {
                         : _privacyLabel(_selectedPrivacy!),
                     iconPath: _categoryIcon('Personal & Family'),
                     value: _selectedPrivacy,
+                    selectedOverride:
+                        _selectedPrivacy != null &&
+                        _selectedCategory == null &&
+                        _feedTab == _FeedTab.posts,
                     options: const ['public', 'family', 'tribe', 'individual'],
                     onSelected: (value) {
-                      setState(() => _selectedPrivacy = value);
+                      setState(() {
+                        _selectedPrivacy = value;
+                        _selectedCategory = null;
+                        _feedTab = _FeedTab.posts;
+                      });
                       _loadFeed(refresh: true);
                     },
                     optionLabel: _privacyLabel,
@@ -1130,6 +1270,10 @@ class _HomePageState extends State<HomePage> {
                     label: _selectedCategory ?? 'Prayer Category',
                     iconPath: _categoryIcon('Church & Ministry'),
                     value: _selectedCategory,
+                    selectedOverride:
+                        _selectedCategory != null &&
+                        _selectedPrivacy == null &&
+                        _feedTab == _FeedTab.posts,
                     options: _categories
                         .where(
                           (category) =>
@@ -1203,15 +1347,42 @@ class _HomePageState extends State<HomePage> {
     required List<String> options,
     required ValueChanged<String> onSelected,
     required String Function(String) optionLabel,
+    bool? selectedOverride,
   }) {
     return Expanded(
       child: PopupMenuButton<String>(
         tooltip: label,
         initialValue: value,
         onSelected: onSelected,
+        color: appCream,
+        elevation: 12,
+        shadowColor: Colors.black38,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: const BorderSide(color: appGray, width: 1),
+        ),
         itemBuilder: (context) => [
           for (final option in options)
-            PopupMenuItem(value: option, child: Text(optionLabel(option))),
+            PopupMenuItem(
+              value: option,
+              height: 48,
+              padding: EdgeInsets.zero,
+              textStyle: TextStyle(
+                color: value == option ? appIconBrown : const Color(0xFF285E9B),
+                fontSize: 16,
+                fontWeight: value == option ? FontWeight.w600 : FontWeight.w400,
+              ),
+              child: Container(
+                width: double.infinity,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: value == option ? const Color(0xFFFFDC9A) : appCream,
+                  borderRadius: BorderRadius.circular(0),
+                ),
+                child: Text(optionLabel(option)),
+              ),
+            ),
         ],
         child: Row(
           children: [
@@ -1219,7 +1390,7 @@ class _HomePageState extends State<HomePage> {
               label,
               label,
               iconPath,
-              selectedOverride: value != null,
+              selectedOverride: selectedOverride ?? value != null,
               onTap: null,
               menuTrigger: true,
             ),
@@ -1240,9 +1411,6 @@ class _HomePageState extends State<HomePage> {
     final selected = selectedOverride ?? (_selectedCategory == category);
     final locked =
         category == 'Tribe Prayer' && !_tribeNames.containsKey(_tribeCode);
-    final labelColor = selected
-        ? const Color(0xFFFFDE97)
-        : const Color(0xFFF4E4C1);
     return Expanded(
       child: GestureDetector(
         onTap: menuTrigger ? null : (onTap ?? () => _changeCategory(category)),
@@ -1252,8 +1420,8 @@ class _HomePageState extends State<HomePage> {
           children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              width: 54,
-              height: 54,
+              width: 44,
+              height: 44,
               decoration: BoxDecoration(
                 color: locked
                     ? appGray
@@ -1262,8 +1430,8 @@ class _HomePageState extends State<HomePage> {
                     : appCream,
                 borderRadius: BorderRadius.circular(12),
                 border: selected
-                    ? Border.all(color: const Color(0xFF6B4E2E), width: 2)
-                    : null,
+                    ? Border.all(color: appGold, width: 2)
+                    : Border.all(color: Colors.white54, width: 1),
                 boxShadow: const [
                   BoxShadow(
                     color: Colors.black12,
@@ -1277,28 +1445,28 @@ class _HomePageState extends State<HomePage> {
                   ? const Icon(
                       Icons.lock_outline,
                       color: appIconBrown,
-                      size: 24,
+                      size: 30,
                     )
                   : Image.asset(
                       iconPath,
-                      width: 32,
-                      height: 32,
+                      width: 30,
+                      height: 30,
                       fit: BoxFit.contain,
                     ),
             ),
-            SizedBox(
-              height: 14,
-              child: Icon(Icons.arrow_drop_up, color: labelColor, size: 18),
+            Icon(
+              Icons.arrow_drop_up,
+              color: selected ? appGold : appCream,
+              size: 12,
             ),
             Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
               width: double.infinity,
-              height: 28,
+              height: 22,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 3),
               decoration: BoxDecoration(
-                color: labelColor,
-                borderRadius: BorderRadius.circular(8),
+                color: selected ? const Color(0xFFFFDC9A) : appCream,
+                borderRadius: BorderRadius.circular(11),
                 boxShadow: const [
                   BoxShadow(
                     color: Colors.black12,
@@ -1338,13 +1506,11 @@ class _HomePageState extends State<HomePage> {
   Widget _feedTabButton({required String label, required _FeedTab tab}) {
     final selected = _feedTab == tab;
     return SizedBox(
-      height: 28,
+      height: 36,
       child: OutlinedButton(
         onPressed: () => _changeFeedTab(tab),
         style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          minimumSize: const Size(108, 28),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           backgroundColor: selected ? appGold : appCream,
           foregroundColor: Colors.black87,
           side: const BorderSide(color: appYellow, width: 2),
@@ -1706,170 +1872,235 @@ class _HomePageState extends State<HomePage> {
       _postPrivacy = 'public';
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_hasImportedTranscript) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: appCream,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    'Imported from voice',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFF26314D)),
-                  ),
-                ),
-              ],
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _postPrivacy,
-                      isExpanded: true,
-                      decoration: _postDropdownDecoration(),
-                      items: [
-                        for (final option in privacyOptions)
-                          DropdownMenuItem(
-                            value: option,
-                            child: Text(_privacyLabel(option), maxLines: 2),
-                          ),
-                      ],
-                      onChanged: _isSubmittingPost
-                          ? null
-                          : (value) {
-                              if (value != null) {
-                                setState(() => _postPrivacy = value);
-                              }
-                            },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _postCategory,
-                      isExpanded: true,
-                      decoration: _postDropdownDecoration(),
-                      items: [
-                        for (final category in categories)
-                          DropdownMenuItem(
-                            value: category,
-                            child: Text(category, maxLines: 2),
-                          ),
-                      ],
-                      onChanged: _isSubmittingPost
-                          ? null
-                          : (value) {
-                              if (value != null) {
-                                setState(() => _postCategory = value);
-                              }
-                            },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: appCream,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFF0E6D2)),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black26,
-                      blurRadius: 12,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: constraints.maxHeight - 40,
+              maxWidth: 560,
+            ),
+            child: Align(
+              alignment: Alignment.center,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    TextField(
-                      controller: _titleController,
-                      maxLength: 100,
-                      enabled: !_isSubmittingPost,
-                      onChanged: (_) {
-                        if (_titleError) setState(() => _titleError = false);
-                      },
-                      decoration: _postFieldDecoration(
-                        hint: 'Title *',
-                        error: _titleError,
-                        counterText: '',
+                    if (_hasImportedTranscript) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: appCream,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Imported from voice',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Color(0xFF26314D)),
+                        ),
                       ),
+                    ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildPostPopupMenu(
+                            value: _postPrivacy,
+                            options: privacyOptions,
+                            optionLabel: _privacyLabel,
+                            onSelected: _isSubmittingPost
+                                ? null
+                                : (value) =>
+                                      setState(() => _postPrivacy = value),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildPostPopupMenu(
+                            value: _postCategory,
+                            options: categories,
+                            optionLabel: (value) => value,
+                            onSelected: _isSubmittingPost
+                                ? null
+                                : (value) =>
+                                      setState(() => _postCategory = value),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 14),
-                    TextField(
-                      controller: _contentController,
-                      maxLength: 500,
-                      minLines: 8,
-                      maxLines: 12,
-                      enabled: !_isSubmittingPost,
-                      onChanged: (_) {
-                        if (_contentError) {
-                          setState(() => _contentError = false);
-                        }
-                      },
-                      decoration: _postFieldDecoration(
-                        hint: 'Write your prayer here... (Max 500 characters)',
-                        error: _contentError,
-                        alignLabelWithHint: true,
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: appCream,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFF0E6D2)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
                       ),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: _titleController,
+                            maxLength: 100,
+                            enabled: !_isSubmittingPost,
+                            onChanged: (_) {
+                              if (_titleError)
+                                setState(() => _titleError = false);
+                            },
+                            decoration: _postFieldDecoration(
+                              hint: 'Title *',
+                              error: _titleError,
+                              counterText: '',
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _contentController,
+                            maxLength: 500,
+                            minLines: 8,
+                            maxLines: 12,
+                            enabled: !_isSubmittingPost,
+                            onChanged: (_) {
+                              if (_contentError) {
+                                setState(() => _contentError = false);
+                              }
+                            },
+                            decoration: _postFieldDecoration(
+                              hint:
+                                  'Write your prayer here... (Max 500 characters)',
+                              error: _contentError,
+                              alignLabelWithHint: true,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 44,
+                            child: FilledButton(
+                              onPressed: _isSubmittingPost
+                                  ? null
+                                  : _publishPost,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: appGold,
+                                foregroundColor: const Color(0xFF26314D),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: _isSubmittingPost
+                                  ? const SizedBox.square(
+                                      dimension: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Text('Post'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: SizedBox(
+                            height: 44,
+                            child: OutlinedButton(
+                              onPressed: _isSubmittingPost
+                                  ? null
+                                  : () =>
+                                        setState(() => _createMode = 'chooser'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white70),
+                                shape: const StadiumBorder(),
+                              ),
+                              child: const Text('Cancel'),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 120,
-                    height: 44,
-                    child: FilledButton(
-                      onPressed: _isSubmittingPost ? null : _publishPost,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: appGold,
-                        foregroundColor: const Color(0xFF26314D),
-                      ),
-                      child: _isSubmittingPost
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Post'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  SizedBox(
-                    width: 120,
-                    height: 44,
-                    child: OutlinedButton(
-                      onPressed: _isSubmittingPost
-                          ? null
-                          : () => setState(() => _createMode = 'chooser'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white70),
-                      ),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPostPopupMenu({
+    required String value,
+    required List<String> options,
+    required String Function(String) optionLabel,
+    required ValueChanged<String>? onSelected,
+  }) {
+    return PopupMenuButton<String>(
+      onSelected: onSelected,
+      enabled: onSelected != null,
+      color: appCream,
+      elevation: 8,
+      shadowColor: Colors.black26,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: Color(0xFFE9DDBD)),
+      ),
+      itemBuilder: (context) => [
+        for (final option in options)
+          PopupMenuItem<String>(
+            value: option,
+            height: 48,
+            padding: EdgeInsets.zero,
+            child: Container(
+              width: double.infinity,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: value == option ? const Color(0xFFFFDC9A) : appCream,
+              ),
+              child: Text(optionLabel(option), maxLines: 2),
+            ),
+          ),
+      ],
+      child: Container(
+        height: 56,
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        alignment: Alignment.centerLeft,
+        decoration: BoxDecoration(
+          color: appCream,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE9DDBD)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                optionLabel(value),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Icon(Icons.arrow_drop_down, color: appIconBrown, size: 22),
+          ],
         ),
       ),
     );
@@ -1878,11 +2109,11 @@ class _HomePageState extends State<HomePage> {
   InputDecoration _postDropdownDecoration() => InputDecoration(
     filled: true,
     fillColor: appCream,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Colors.transparent),
+      borderSide: const BorderSide(color: Color(0xFFE9DDBD)),
     ),
   );
 
@@ -1956,6 +2187,7 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Text(
                       _isListeningToPost ? 'Listening...' : 'Speak your prayer',
+                      textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Color(0xFF26314D),
                         fontSize: 18,
@@ -1985,6 +2217,11 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    SoundWaveform(
+                      level: _postSoundLevel,
+                      isListening: _isListeningToPost,
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       _isListeningToPost
                           ? 'Tap to stop'

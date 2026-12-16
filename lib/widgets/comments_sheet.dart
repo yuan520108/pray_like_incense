@@ -34,6 +34,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
   bool _isLoading = false;
   bool _isSending = false;
   bool _isListening = false;
+  double _soundLevel = 0;
   bool _hasMore = true;
 
   @override
@@ -159,6 +160,9 @@ class _CommentsPanelState extends State<CommentsPanel> {
         listenOptions: stt.SpeechListenOptions(
           listenFor: const Duration(seconds: 60),
         ),
+        onSoundLevelChange: (level) {
+          if (mounted) setState(() => _soundLevel = level);
+        },
         onResult: (result) {
           if (!mounted) return;
           _commentController.value = TextEditingValue(
@@ -199,6 +203,11 @@ class _CommentsPanelState extends State<CommentsPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_isListening) ...[
+            const SizedBox(height: 8),
+            SoundWaveform(level: _soundLevel, isListening: true),
+            const SizedBox(height: 8),
+          ],
           TextField(
             controller: _commentController,
             maxLength: 2000,
@@ -243,6 +252,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
                     backgroundColor: const Color(0xFF3D9BEA),
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
                   ),
                   child: _isSending
                       ? const SizedBox.square(
@@ -260,6 +270,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
                     backgroundColor: appGray,
                     foregroundColor: Colors.black54,
                     minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
                   ),
                   child: const Text('Cancel'),
                 ),
@@ -328,7 +339,9 @@ class _CommentsPanelState extends State<CommentsPanel> {
                 radius: 22,
                 backgroundColor: const Color(0xFF7662C7),
                 child: Text(
-                  (comment.author?.displayName ?? 'U').characters.first,
+                  ((comment.author?['displayName'] as String?) ?? 'U')
+                      .characters
+                      .first,
                   style: const TextStyle(color: Colors.white),
                 ),
               ),
@@ -338,7 +351,7 @@ class _CommentsPanelState extends State<CommentsPanel> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      comment.author?.displayName ?? 'User',
+                      (comment.author?['displayName'] as String?) ?? 'User',
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     Text(

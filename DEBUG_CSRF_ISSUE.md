@@ -41,8 +41,8 @@ Our frontend has been enhanced with proper CSRF headers:
 
 ### Added Headers in API Requests:
 1. `X-Requested-With: XMLHttpRequest`
-2. `Referer: https://testpray.54ucl.com/`
-3. `Origin: https://testpray.54ucl.com`
+2. `Referer: https://yuan.54ucl.com/`
+3. `Origin: https://yuan.54ucl.com`
 
 ### Files Modified:
 - `lib/services/api_client.dart` - Added universal interceptor for CSRF headers
@@ -68,11 +68,11 @@ Observe console output for detailed API request/response information.
 ### 3. Manual API Testing
 Test endpoints using curl:
 ```bash
-curl -X POST "https://testpray.54ucl.com/api/v1/auth/otp/request" \
+curl -X POST "https://yuan.54ucl.com/api/v1/auth/otp/request" \
   -H "Content-Type: application/json" \
   -H "X-Requested-With: XMLHttpRequest" \
-  -H "Referer: https://testpray.54ucl.com/" \
-  -H "Origin: https://testpray.54ucl.com" \
+  -H "Referer: https://yuan.54ucl.com/" \
+  -H "Origin: https://yuan.54ucl.com" \
   -d '{"email":"test@example.com"}'
 ```
 

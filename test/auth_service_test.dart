@@ -61,18 +61,15 @@ void main() {
     return client;
   }
 
-  test('Bearer login persists token and restricts it to API origin', () async {
+  test('cookie login persists and never sends Bearer authorization', () async {
     final client = await clientReturning(
-      item: {'status': 'authenticated', 'accessToken': 'header-token'},
-      cookies: null,
+      item: {'status': 'authenticated'},
+      cookies: _cookies,
     );
     await AuthService(
       client,
     ).verifyOtp(email: 'user@example.com', code: '123456');
-    expect(
-      await const FlutterSecureStorage().read(key: 'api_access_token'),
-      'header-token',
-    );
+
     final restored = await ApiClient.create();
     final requests = <RequestOptions>[];
     restored.dio.httpClientAdapter = _Adapter((options) {
@@ -80,20 +77,17 @@ void main() {
       return _response();
     });
     await restored.dio.get('v1/auth/me');
-    expect(requests.last.headers['Authorization'], 'Bearer header-token');
-    expect(requests.last.headers['cookie'], isNull);
-    await restored.dio.get('https://other.example/api');
     expect(requests.last.headers['Authorization'], isNull);
-    await restored.clearSession();
     expect(
-      await const FlutterSecureStorage().read(key: 'api_access_token'),
-      isNull,
+      requests.last.headers['cookie'],
+      contains('identity_access=access-session'),
     );
+    await restored.clearSession();
     expect(await (await ApiClient.create()).hasAccessSession(), isFalse);
   });
 
   test(
-    'Bearer response header is saved while cookies remain compatible',
+    'Bearer response headers are ignored in favor of contract cookies',
     () async {
       final client = await ApiClient.create();
       client.dio.httpClientAdapter = _Adapter(
@@ -106,7 +100,7 @@ void main() {
           200,
           headers: {
             'content-type': ['application/json'],
-            'authorization': ['Bearer response-token'],
+            'authorization': ['Bearer obsolete-token'],
             'set-cookie': _cookies,
           },
         ),
@@ -120,7 +114,7 @@ void main() {
         return _response();
       });
       await client.dio.get('v1/auth/me');
-      expect(request!.headers['Authorization'], 'Bearer response-token');
+      expect(request!.headers['Authorization'], isNull);
       expect(
         request!.headers['cookie'],
         contains('identity_access=access-session'),
@@ -128,10 +122,8 @@ void main() {
     },
   );
 
-  test('refresh replaces stale Bearer token before retrying', () async {
-    final client = await clientReturning(
-      item: {'status': 'authenticated', 'accessToken': 'old-token'},
-    );
+  test('refresh retries once with renewed cookies and no Bearer', () async {
+    final client = await clientReturning();
     await AuthService(
       client,
     ).verifyOtp(email: 'user@example.com', code: '123456');
@@ -139,26 +131,23 @@ void main() {
     client.dio.httpClientAdapter = _Adapter((options) {
       if (options.uri.path.endsWith('/auth/refresh')) {
         refreshes++;
+        expect(options.data, isNull);
         expect(options.headers['Authorization'], isNull);
         expect(
           options.headers['cookie'],
           contains('identity_refresh=refresh-session'),
         );
-        return _response(item: {'access_token': 'new-token'});
+        return _response(item: {}, cookies: _cookies);
       }
       if (options.extra['sessionRetried'] == true) {
-        expect(options.headers['Authorization'], 'Bearer new-token');
+        expect(options.headers['Authorization'], isNull);
         return _response(item: {'userId': 'user'});
       }
-      expect(options.headers['Authorization'], 'Bearer old-token');
+      expect(options.headers['Authorization'], isNull);
       return _response(status: 401);
     });
     await client.dio.get('v1/auth/me');
     expect(refreshes, 1);
-    expect(
-      await const FlutterSecureStorage().read(key: 'api_access_token'),
-      'new-token',
-    );
   });
 
   test(

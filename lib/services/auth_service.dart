@@ -17,18 +17,26 @@ class AuthService {
   // 1. 寄送 Email OTP
   Future<void> requestOtp(String email) async {
     try {
-      await apiClient.dio.post(
+      final response = await apiClient.dio.post(
         'v1/auth/otp/request',
         data: {'email': email},
         options: Options(
-          receiveTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 30),
           headers: {
             'X-Requested-With': 'XMLHttpRequest',
-            'Referer': 'https://testpray.54ucl.com/',
-            'Origin': 'https://testpray.54ucl.com',
+            'Referer': '${ApiClient.origin}/',
+            'Origin': ApiClient.origin,
           },
         ),
       );
+
+      final body = response.data;
+      if (body is Map && body['status'] == 'error') {
+        final message = body['message'];
+        throw message is String
+            ? Exception(message)
+            : Exception('The server rejected the verification-code request.');
+      }
     } on DioException catch (e) {
       throw _apiError('Failed to send verification code', e);
     }
@@ -57,8 +65,8 @@ class AuthService {
         options: Options(
           headers: {
             'X-Requested-With': 'XMLHttpRequest',
-            'Referer': 'https://testpray.54ucl.com/',
-            'Origin': 'https://testpray.54ucl.com',
+            'Referer': '${ApiClient.origin}/',
+            'Origin': ApiClient.origin,
           },
         ),
       );
@@ -110,8 +118,8 @@ class AuthService {
         options: Options(
           headers: {
             'X-Requested-With': 'XMLHttpRequest',
-            'Referer': 'https://testpray.54ucl.com/',
-            'Origin': 'https://testpray.54ucl.com',
+            'Referer': '${ApiClient.origin}/',
+            'Origin': ApiClient.origin,
           },
         ),
       );
@@ -142,8 +150,8 @@ class AuthService {
         options: Options(
           headers: {
             'X-Requested-With': 'XMLHttpRequest',
-            'Referer': 'https://testpray.54ucl.com/',
-            'Origin': 'https://testpray.54ucl.com',
+            'Referer': '${ApiClient.origin}/',
+            'Origin': ApiClient.origin,
           },
         ),
       );
@@ -162,7 +170,6 @@ class AuthService {
       final body = e.response?.data;
       if (e.response?.statusCode == 401 ||
           (body is Map && body['code'] == 'AUTHENTICATION_REQUIRED')) {
-        await apiClient.clearSession();
         throw const UnauthenticatedException();
       }
       throw _apiError('Failed to check sign-in status', e);
@@ -171,7 +178,7 @@ class AuthService {
 
   Future<void> logout() async {
     try {
-      await apiClient.dio.post('v1/auth/logout');
+      await apiClient.dio.post('v1/auth/logout', data: null);
     } on DioException catch (error) {
       throw _apiError('Sign-out failed', error);
     } finally {
@@ -188,8 +195,8 @@ class AuthService {
         options: Options(
           headers: {
             'X-Requested-With': 'XMLHttpRequest',
-            'Referer': 'https://testpray.54ucl.com/',
-            'Origin': 'https://testpray.54ucl.com',
+            'Referer': '${ApiClient.origin}/',
+            'Origin': ApiClient.origin,
           },
         ),
       );

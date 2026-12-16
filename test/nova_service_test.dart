@@ -28,7 +28,7 @@ void main() {
   late List<RequestOptions> requests;
   setUp(() {
     requests = [];
-    dio = Dio(BaseOptions(baseUrl: 'https://testpray.54ucl.com/api/'));
+    dio = Dio(BaseOptions(baseUrl: 'https://yuan.54ucl.com/api/'));
     service = NovaService(dio);
     dio.interceptors.add(
       InterceptorsWrapper(
@@ -131,7 +131,7 @@ void main() {
     () async {
       final historyRequests = <RequestOptions>[];
       final historyDio = Dio(
-        BaseOptions(baseUrl: 'https://testpray.54ucl.com/api/'),
+        BaseOptions(baseUrl: 'https://yuan.54ucl.com/api/'),
       );
       final session = {
         'sessionId': 'session-2',
@@ -197,9 +197,7 @@ void main() {
   );
 
   test('quota rejection preserves backend code and message', () async {
-    final errorDio = Dio(
-      BaseOptions(baseUrl: 'https://testpray.54ucl.com/api/'),
-    );
+    final errorDio = Dio(BaseOptions(baseUrl: 'https://yuan.54ucl.com/api/'));
     errorDio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (request, handler) {

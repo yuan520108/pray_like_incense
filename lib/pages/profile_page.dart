@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/app_theme.dart';
 import '../services/api_client.dart';
 import '../services/profile_service.dart';
+import '../widgets/app_detail_dialog.dart';
 
 const _tribeNames = {
   1: 'Judah',
@@ -85,11 +86,13 @@ For questions regarding this Policy, personal data protection, or rights under t
 class ProfilePage extends StatefulWidget {
   final Map<String, dynamic> user;
   final ProfileService profileService;
+  final String? userId;
 
   const ProfilePage({
     super.key,
     required this.user,
     required this.profileService,
+    this.userId,
   });
 
   @override
@@ -136,19 +139,26 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    _profileFuture = widget.profileService.getMyProfile();
+    _profileFuture = widget.userId == null
+        ? widget.profileService.getMyProfile()
+        : widget.profileService.getProfile(widget.userId!);
   }
 
   void _retry() {
     setState(() {
-      _profileFuture = widget.profileService.getMyProfile();
+      _profileFuture = widget.userId == null
+          ? widget.profileService.getMyProfile()
+          : widget.profileService.getProfile(widget.userId!);
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(
+        title: Text(widget.userId == null ? 'Profile' : 'User Profile'),
+        centerTitle: true,
+      ),
       body: FutureBuilder<ProfileInfo>(
         future: _profileFuture,
         builder: (context, snapshot) {
@@ -169,17 +179,22 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _buildProfile(ProfileInfo profile) {
-    final avatar =
-        _uploadedAvatarUrl ??
-        profile.avatarUrl ??
-        widget.user['avatarUrl']?.toString() ??
-        widget.user['avatar_url']?.toString() ??
-        widget.user['avatar']?.toString();
+    final avatar = widget.userId == null
+        ? (_uploadedAvatarUrl ??
+              profile.avatarUrl ??
+              widget.user['avatarUrl']?.toString() ??
+              widget.user['avatar_url']?.toString() ??
+              widget.user['avatar']?.toString())
+        : profile.avatarUrl;
     final avatarUrl = avatar == null || avatar.isEmpty
         ? null
         : _resolveMediaUrl(avatar);
-    final email = widget.user['email']?.toString();
-    final provider = widget.user['provider']?.toString() ?? 'Email';
+    final email = widget.userId == null
+        ? widget.user['email']?.toString()
+        : null;
+    final provider = widget.userId == null
+        ? (widget.user['provider']?.toString() ?? 'Email')
+        : 'User Profile';
     final tribe = profile.tribeCode == null
         ? null
         : _tribeNames[profile.tribeCode] ?? 'Tribe ${profile.tribeCode}';
@@ -192,10 +207,14 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             children: [
               InkWell(
-                onTap: _isUploadingAvatar ? null : _changeAvatar,
+                onTap: widget.userId == null
+                    ? (_isUploadingAvatar ? null : _changeAvatar)
+                    : null,
                 customBorder: const CircleBorder(),
                 child: Tooltip(
-                  message: 'Change avatar',
+                  message: widget.userId == null
+                      ? 'Change avatar'
+                      : 'User avatar',
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
@@ -223,7 +242,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       if (_isUploadingAvatar)
                         const CircularProgressIndicator(color: appGold)
-                      else
+                      else if (widget.userId == null)
                         const Positioned(
                           bottom: 0,
                           right: 0,
@@ -279,8 +298,10 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _InfoRow(label: 'Email', value: _orUnavailable(email)),
-              const Divider(height: 28, color: Colors.white10),
+              if (widget.userId == null) ...[
+                _InfoRow(label: 'Email', value: _orUnavailable(email)),
+                const Divider(height: 28, color: Colors.white10),
+              ],
               _InfoRow(label: 'Nickname', value: profile.displayName),
               const Divider(height: 28, color: Colors.white10),
               _InfoRow(label: 'User ID', value: profile.userId),
@@ -344,26 +365,13 @@ class _ProfilePageState extends State<ProfilePage> {
   String _orUnavailable(String? value) =>
       value == null || value.isEmpty ? 'Not available' : value;
 
-  Future<void> _showPrivacyPolicy() => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Privacy Policy'),
-      content: SizedBox(
-        width: 560,
-        height: 480,
-        child: SingleChildScrollView(
-          child: SelectableText(
-            _privacyPolicyText,
-            style: const TextStyle(height: 1.55),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
-        ),
-      ],
+  Future<void> _showPrivacyPolicy() => showAppDetailDialog(
+    context,
+    title: 'Privacy Policy',
+    maxHeight: 620,
+    content: SelectableText(
+      _privacyPolicyText,
+      style: const TextStyle(height: 1.55),
     ),
   );
 }

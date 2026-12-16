@@ -11,7 +11,8 @@ class YCoinDisplay extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
         margin: EdgeInsets.zero,
         decoration: BoxDecoration(
           color: const Color(0xFFFFF9EC),
@@ -23,7 +24,7 @@ class YCoinDisplay extends StatelessWidget {
             const Icon(
               Icons.monetization_on,
               color: Color(0xFFD4A000),
-              size: 20,
+              size: 22,
             ),
             const SizedBox(width: 4),
             SizedBox(
@@ -39,7 +40,7 @@ class YCoinDisplay extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.black,
                     fontWeight: FontWeight.bold,
-                    fontSize: 16,
+                    fontSize: 17,
                   ),
                 ),
               ),

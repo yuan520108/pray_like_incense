@@ -62,6 +62,13 @@ class PrayLikeApp extends StatelessWidget {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: appCream,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
+      ),
       colorScheme: ColorScheme.fromSeed(seedColor: appGold),
     ),
     home: _AuthenticationGate(
@@ -101,6 +108,7 @@ class _AuthenticationGate extends StatefulWidget {
 
 class _AuthenticationGateState extends State<_AuthenticationGate> {
   late Future<Map<String, dynamic>> _userFuture;
+  bool _showAuthPage = false;
 
   @override
   void initState() {
@@ -109,7 +117,19 @@ class _AuthenticationGateState extends State<_AuthenticationGate> {
   }
 
   Future<void> _reloadUser() async {
-    final future = widget.authService.getMe();
+    Future<Map<String, dynamic>> reloadWithRetry() async {
+      for (var attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await widget.authService.getMe();
+        } on UnauthenticatedException {
+          if (attempt == 2) rethrow;
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+      }
+      throw const UnauthenticatedException();
+    }
+
+    final future = reloadWithRetry();
     setState(() {
       _userFuture = future;
     });
@@ -119,7 +139,14 @@ class _AuthenticationGateState extends State<_AuthenticationGate> {
   void _retryUserCheck() {
     final future = widget.authService.getMe();
     setState(() {
+      _showAuthPage = false;
       _userFuture = future;
+    });
+  }
+
+  void _openAuthPage() {
+    setState(() {
+      _showAuthPage = true;
     });
   }
 
@@ -147,6 +174,12 @@ class _AuthenticationGateState extends State<_AuthenticationGate> {
           );
         }
         final user = snapshot.data;
+        if (_showAuthPage) {
+          return AuthPage(
+            authService: widget.authService,
+            onAuthenticated: _reloadUser,
+          );
+        }
         if (snapshot.hasError) {
           final error = snapshot.error!;
           if (error is! UnauthenticatedException) {
@@ -181,9 +214,20 @@ class _AuthenticationGateState extends State<_AuthenticationGate> {
                           style: const TextStyle(color: Colors.white70),
                         ),
                         const SizedBox(height: 20),
-                        ElevatedButton(
-                          onPressed: _retryUserCheck,
-                          child: const Text('Try again'),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            OutlinedButton(
+                              onPressed: _retryUserCheck,
+                              child: const Text('Try again'),
+                            ),
+                            ElevatedButton(
+                              onPressed: _openAuthPage,
+                              child: const Text('Continue to sign in'),
+                            ),
+                          ],
                         ),
                       ],
                     ),

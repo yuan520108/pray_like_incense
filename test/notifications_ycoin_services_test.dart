@@ -7,7 +7,7 @@ Dio _recordingDio(
   Map<String, dynamic> Function(RequestOptions request) responseFor,
   void Function(RequestOptions request) onRequest,
 ) {
-  final dio = Dio(BaseOptions(baseUrl: 'https://testpray.54ucl.com/api/'));
+  final dio = Dio(BaseOptions(baseUrl: 'https://yuan.54ucl.com/api/'));
   dio.interceptors.add(
     InterceptorsWrapper(
       onRequest: (options, handler) {
@@ -65,17 +65,11 @@ void main() {
       ),
     );
 
-    final page = await service.getFeed(
-      cursor: 'current-page',
-      pageSize: 25,
-    );
+    final page = await service.getFeed(cursor: 'current-page', pageSize: 25);
 
     expect(request!.method, 'POST');
     expect(request!.path, 'v1/notifications/query');
-    expect(request!.data, {
-      'pageSize': 25,
-      'cursor': 'current-page',
-    });
+    expect(request!.data, {'pageSize': 25, 'cursor': 'current-page'});
     expect(page.items.single.messageKey, 'commentedOnPost');
     expect(page.items.single.isRead, isFalse);
     expect(page.unreadCount, 3);

@@ -40,6 +40,7 @@ class _PostCardState extends State<PostCard> {
   late int _amenCount;
   late int _commentCount;
   bool _isUpdatingAmen = false;
+  late bool _isWitnessed;
   bool _showComments = false;
   bool _showWitnessComposer = false;
   bool _showEditForm = false;
@@ -50,6 +51,7 @@ class _PostCardState extends State<PostCard> {
     _isAmened = widget.post.amened;
     _amenCount = widget.post.amenCount;
     _commentCount = widget.post.commentCount;
+    _isWitnessed = widget.post.witnessed;
   }
 
   @override
@@ -62,6 +64,9 @@ class _PostCardState extends State<PostCard> {
     }
     if (oldWidget.post.commentCount != widget.post.commentCount) {
       _commentCount = widget.post.commentCount;
+    }
+    if (oldWidget.post.witnessed != widget.post.witnessed) {
+      _isWitnessed = widget.post.witnessed;
     }
   }
 
@@ -116,7 +121,6 @@ class _PostCardState extends State<PostCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isWitnessed = widget.post.witnessed;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
@@ -186,18 +190,18 @@ class _PostCardState extends State<PostCard> {
                       : _toggleComments,
                 ),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _actionButton(
-                  label: isWitnessed ? '✨ WITNESSED' : 'WITNESS',
-                  selected: isWitnessed || widget.isPostAuthor,
-                  onPressed:
-                      !widget.isPostAuthor ||
-                          widget.witnessComposerBuilder == null
-                      ? null
-                      : _toggleWitnessComposer,
+              if (widget.isPostAuthor) ...[
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _actionButton(
+                    label: _isWitnessed ? '✨ WITNESSED' : 'WITNESS',
+                    selected: _isWitnessed,
+                    onPressed: widget.witnessComposerBuilder == null
+                        ? null
+                        : _toggleWitnessComposer,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           if (widget.embeddedWitness != null) ...[

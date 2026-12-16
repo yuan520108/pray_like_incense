@@ -22,7 +22,7 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   static const _cream = Color(0xFFFFF9EC);
   static const _buttonGold = Color(0xFFFFE4A8);
-  static const _countdownSeconds = 90;
+  static const _countdownSeconds = 60;
 
   final _emailController = TextEditingController();
   final _codeController = TextEditingController();
@@ -30,6 +30,7 @@ class _AuthPageState extends State<AuthPage> {
   final _handleController = TextEditingController();
   String? _registrationToken;
   String? _errorMessage;
+  String? _successMessage;
   bool _codeSent = false;
   bool _termsAgreed = false;
   bool _isBusy = false;
@@ -51,6 +52,8 @@ class _AuthPageState extends State<AuthPage> {
       setState(() {
         _codeSent = true;
         _errorMessage = null;
+        _successMessage =
+            'If this email can sign in or register, the verification code was sent. Check your inbox and spam/junk folder.';
       });
       _startResendCountdown();
     });
@@ -99,6 +102,8 @@ class _AuthPageState extends State<AuthPage> {
           final hint = result['displayNameHint'];
           if (hint is String) _displayNameController.text = hint;
           _errorMessage = null;
+          _successMessage =
+              'Email verified. Complete your username and profile to finish registration.';
         });
         return;
       }
@@ -153,6 +158,7 @@ class _AuthPageState extends State<AuthPage> {
     setState(() {
       _isBusy = true;
       _errorMessage = null;
+      _successMessage = 'Sending verification code...';
     });
     try {
       await request();
@@ -175,6 +181,7 @@ class _AuthPageState extends State<AuthPage> {
       _termsAgreed = false;
       _resendSeconds = 0;
       _errorMessage = null;
+      _successMessage = null;
     });
   }
 
@@ -390,6 +397,10 @@ class _AuthPageState extends State<AuthPage> {
                               ),
                             ),
                           ],
+                          if (_successMessage != null) ...[
+                            const SizedBox(height: 12),
+                            _message(_successMessage!, isError: false),
+                          ],
                           if (_errorMessage != null) ...[
                             const SizedBox(height: 12),
                             _message(_errorMessage!, isError: true),
@@ -405,6 +416,10 @@ class _AuthPageState extends State<AuthPage> {
                           const SizedBox(height: 16),
                           _socialLoginButtons(),
                         ] else ...[
+                          if (_successMessage != null) ...[
+                            _message(_successMessage!, isError: false),
+                            const SizedBox(height: 12),
+                          ],
                           SizedBox(
                             height: 48,
                             child: TextField(

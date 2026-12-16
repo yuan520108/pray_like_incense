@@ -3,11 +3,20 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import '../services/api_client.dart';
 import '../services/notifications_service.dart';
+import '../widgets/app_detail_dialog.dart';
+
+typedef NotificationRouteCallback =
+    Future<bool> Function(NotificationItem notification);
 
 class NotificationPage extends StatefulWidget {
   final NotificationsService notificationsService;
+  final NotificationRouteCallback? onNotificationTap;
 
-  const NotificationPage({super.key, required this.notificationsService});
+  const NotificationPage({
+    super.key,
+    required this.notificationsService,
+    this.onNotificationTap,
+  });
 
   @override
   State<NotificationPage> createState() => _NotificationPageState();
@@ -84,6 +93,23 @@ class _NotificationPageState extends State<NotificationPage> {
     await _loadNotifications(refresh: true);
   }
 
+  Future<void> _markAllRead() async {
+    if (_unreadCount == 0) return;
+    try {
+      await widget.notificationsService.markAllRead();
+      if (!mounted) return;
+      setState(() {
+        _unreadCount = 0;
+      });
+      await _loadNotifications(refresh: true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
   Future<void> _markRead(int index) async {
     final notification = _items[index];
     if (notification.isRead) return;
@@ -123,7 +149,27 @@ class _NotificationPageState extends State<NotificationPage> {
         backgroundColor: appBackground,
         foregroundColor: Colors.white,
         centerTitle: true,
-        title: const Text('🔔 Notifications'),
+        title: const Text('Notifications'),
+        actions: _unreadOnly
+            ? [
+                TextButton(
+                  onPressed: _unreadCount == 0 ? null : _markAllRead,
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFFFFDC9A),
+                    disabledForegroundColor: const Color(0xFFFFDC9A),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  child: const Text(
+                    'Mark all as read',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ]
+            : null,
       ),
       body: Column(
         children: [
@@ -304,34 +350,36 @@ class _NotificationPageState extends State<NotificationPage> {
         onTap: () async {
           await _markRead(index);
           if (!mounted) return;
-          await showDialog<void>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: Text(_notificationText(notification)),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (notification.postTitle != null)
-                    Text(
-                      notification.postTitle!,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+          if (widget.onNotificationTap != null) {
+            final handled = await widget.onNotificationTap!(notification);
+            if (!mounted || handled) return;
+          }
+          await showAppDetailDialog(
+            context,
+            title: _notificationText(notification),
+            maxHeight: 360,
+            content: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (notification.postTitle != null)
+                  Text(
+                    notification.postTitle!,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: appIconBrown,
                     ),
-                  if (notification.postPreview != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(notification.postPreview!),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(_formatDate(notification.createdAt)),
                   ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Close'),
+                if (notification.postPreview != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(notification.postPreview!),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Text(
+                    _formatDate(notification.createdAt),
+                    style: const TextStyle(color: Colors.black54, fontSize: 14),
+                  ),
                 ),
               ],
             ),
@@ -352,7 +400,7 @@ class _NotificationPageState extends State<NotificationPage> {
       'amenedComment' => 'said Amen to a prayer',
       'amenedWitness' => 'said Amen to a testimony',
       'tribeActivityPublished' => 'published a tribe activity',
-      'friendRequestReceived' => 'sent you a friend request',
+      'friendRequestReceived' => 'wants to add you as a friend',
       'friendRequestAccepted' => 'accepted your friend request',
       _ => 'sent you a notification',
     };

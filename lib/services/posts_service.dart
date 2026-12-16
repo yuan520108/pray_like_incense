@@ -1,6 +1,10 @@
 import 'package:dio/dio.dart';
 
+import '../models/prayer_post.dart';
+export '../models/prayer_post.dart';
+
 abstract interface class PostsRepository {
+  Future<PrayerPost> getPost(String postId);
   Future<PostFeedPage> getFeed({
     String scope = 'all',
     String? category,
@@ -40,6 +44,20 @@ abstract interface class PostsRepository {
 
 class PostsService implements PostsRepository {
   final Dio _dio;
+
+  @override
+  Future<PrayerPost> getPost(String postId) async {
+    try {
+      final response = await _dio.get(
+        'v1/posts/${Uri.encodeComponent(postId)}',
+      );
+      final body = _asMap(response.data, 'post response');
+      final data = _asMap(body['data'], 'post response data');
+      return PrayerPost.fromJson(_asMap(data['item'], 'post response item'));
+    } on DioException catch (error) {
+      throw _apiError('Failed to load post', error);
+    }
+  }
 
   PostsService(this._dio);
 
@@ -245,7 +263,7 @@ class PostComment {
   final String userId;
   final String content;
   final DateTime createdAt;
-  final PrayerPostAuthor? author;
+  final Map<String, dynamic>? author;
   final int amenCount;
   final bool amened;
 
@@ -272,9 +290,7 @@ class PostComment {
       userId: _requiredString(json, 'userId'),
       content: _requiredString(json, 'content'),
       createdAt: _requiredDateTime(json, 'createdAt'),
-      author: rawAuthor == null
-          ? null
-          : PrayerPostAuthor.fromJson(Map<String, dynamic>.from(rawAuthor)),
+      author: rawAuthor == null ? null : Map<String, dynamic>.from(rawAuthor),
       amenCount: _requiredInt(json, 'amenCount'),
       amened: _requiredBool(json, 'amened'),
     );
@@ -309,118 +325,6 @@ class CommentFeedPage {
           )
           .toList(growable: false),
       nextCursor: rawCursor as String?,
-    );
-  }
-}
-
-class PrayerPost {
-  final String postId;
-  final String userId;
-  final PrayerPostAuthor? author;
-  final String? title;
-  final String content;
-  final String? category;
-  final String privacy;
-  final DateTime createdAt;
-  final int amenCount;
-  final int commentCount;
-  final bool amened;
-  final bool witnessed;
-
-  const PrayerPost({
-    required this.postId,
-    required this.userId,
-    required this.author,
-    required this.title,
-    required this.content,
-    required this.category,
-    required this.privacy,
-    required this.createdAt,
-    required this.amenCount,
-    required this.commentCount,
-    required this.amened,
-    required this.witnessed,
-  });
-
-  factory PrayerPost.fromJson(Map<String, dynamic> json) {
-    final author = json['author'];
-    if (author != null && author is! Map) {
-      throw const FormatException('Post author has an invalid format.');
-    }
-
-    final rawTitle = json['title'];
-    if (rawTitle != null && rawTitle is! String) {
-      throw const FormatException('Post title has an invalid format.');
-    }
-    final rawCategory = json['category'];
-    if (rawCategory != null && rawCategory is! String) {
-      throw const FormatException('Post category has an invalid format.');
-    }
-
-    final createdAtValue = _requiredString(json, 'createdAt');
-    final createdAt = DateTime.tryParse(createdAtValue);
-    if (createdAt == null) {
-      throw const FormatException('Post createdAt date has an invalid format.');
-    }
-
-    return PrayerPost(
-      postId: _requiredString(json, 'postId'),
-      userId: _requiredString(json, 'userId'),
-      author: author == null
-          ? null
-          : PrayerPostAuthor.fromJson(Map<String, dynamic>.from(author)),
-      title: rawTitle as String?,
-      content: _requiredString(json, 'content'),
-      category: rawCategory as String?,
-      privacy: _requiredString(json, 'privacy'),
-      createdAt: createdAt,
-      amenCount: _requiredInt(json, 'amenCount'),
-      commentCount: _requiredInt(json, 'commentCount'),
-      amened: _requiredBool(json, 'amened'),
-      witnessed: _requiredBool(json, 'witnessed'),
-    );
-  }
-}
-
-class PrayerPostAuthor {
-  final String userId;
-  final String displayName;
-  final String? handle;
-  final String? avatarUrl;
-  final int? tribeCode;
-
-  const PrayerPostAuthor({
-    required this.userId,
-    required this.displayName,
-    required this.handle,
-    required this.avatarUrl,
-    required this.tribeCode,
-  });
-
-  factory PrayerPostAuthor.fromJson(Map<String, dynamic> json) {
-    final handle = json['handle'];
-    final avatarUrl = json['avatarUrl'];
-    final tribeCode = json['tribeCode'];
-    if (handle != null && handle is! String) {
-      throw const FormatException('Post author handle has an invalid format.');
-    }
-    if (avatarUrl != null && avatarUrl is! String) {
-      throw const FormatException(
-        'Post author avatarUrl has an invalid format.',
-      );
-    }
-    if (tribeCode != null && tribeCode is! int) {
-      throw const FormatException(
-        'Post author tribeCode has an invalid format.',
-      );
-    }
-
-    return PrayerPostAuthor(
-      userId: _requiredString(json, 'userId'),
-      displayName: _requiredString(json, 'displayName'),
-      handle: handle as String?,
-      avatarUrl: avatarUrl as String?,
-      tribeCode: tribeCode as int?,
     );
   }
 }
