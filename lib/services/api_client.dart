@@ -6,8 +6,8 @@ import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class ApiClient {
-  static const String baseUrl = 'https://testpray.54ucl.com/api/';
-  static const String origin = 'https://testpray.54ucl.com';
+  static const String baseUrl = 'https://yuan.54ucl.com/api/';
+  static const String origin = 'https://yuan.54ucl.com';
 
   late final Dio dio;
   final FlutterSecureStorage _storage = const FlutterSecureStorage();

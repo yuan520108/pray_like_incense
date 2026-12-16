@@ -249,7 +249,7 @@ void main() {
       expect(requests, hasLength(1));
       expect(requests.single.data, isNull);
       expect(requests.single.contentType, isNull);
-      expect(requests.single.headers['Origin'], 'https://testpray.54ucl.com');
+      expect(requests.single.headers['Origin'], 'https://yuan.54ucl.com');
       expect(await client.hasAccessSession(), isFalse);
     },
   );
