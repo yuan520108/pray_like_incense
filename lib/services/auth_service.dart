@@ -50,7 +50,6 @@ class AuthService {
   }) async {
     try {
       final data = <String, dynamic>{
-        'client': 'app',
         'email': email,
         'code': code,
       };
@@ -101,7 +100,6 @@ class AuthService {
   }) async {
     try {
       final data = <String, dynamic>{
-        'client': 'app',
         'displayName': displayName,
         'handle': handle,
         'registrationToken': registrationToken,

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pray_like_incense/services/api_client.dart';
@@ -46,6 +47,12 @@ const _cookies = [
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+  });
+  tearDownAll(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
 
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
@@ -212,7 +219,7 @@ void main() {
     );
   });
 
-  test('registration uses app client and saves cookies', () async {
+  test('registration omits unsupported client field and saves cookies', () async {
     final client = await clientReturning();
     Map<dynamic, dynamic>? requestData;
     client.dio.interceptors.add(
@@ -229,7 +236,10 @@ void main() {
       registrationToken: 'challenge',
       termsAgreed: true,
     );
-    expect(requestData?['client'], 'app');
+    expect(requestData, isNot(contains('client')));
+    expect(requestData?['displayName'], 'User');
+    expect(requestData?['handle'], 'user');
+    expect(requestData?['termsAgreed'], isTrue);
     expect(await client.hasAccessSession(), isTrue);
   });
 
